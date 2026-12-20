@@ -1,6 +1,8 @@
 from __future__ import annotations
 import queue
 import base64
+import html
+import unicodedata
 import json
 import logging
 import os
@@ -34,7 +36,7 @@ try:
 except Exception:
     tg_types = None
 NAME = 'Auto Steam Account (Dim4n4ik Shop)'
-VERSION = '1.5.1'
+VERSION = '1.6.0'
 DESCRIPTION = 'пупупу'
 CREDITS = '@dmitry_mak09, @tinechelovec'
 UUID = '6e8ff163-7a2c-4510-b6a9-f41c3d8edc6d'
@@ -81,7 +83,7 @@ LOG_FILE = os.path.join(LOG_DIR, 'plugin.log')
 DEFAULT_BUYER_MESSAGES: Dict[str, str] = {'payment_received': '➖➖➖➖➖➖➖➖\n✅ Оплата получена! Выдаю товар, обычно это занимает меньше минуты…\n➖➖➖➖➖➖➖➖', 'goods_header': '🚨🚨🚨 ИНСТРУКЦИЯ ПО ВХОДУ В ПОЧТУ 🚨🚨🚨\n\n📧 Вход в почту: https://outlook.office.com/mail/\nДанные форматом:\nлогин стим:пароль стим:почта:пароль от почты\n\n‼️ Для входа в почту используйте ПОСЛЕДНИЕ два значения (после 2-го двоеточия) ‼️\n\n📎 Видеоинструкция гугл диск — https://drive.google.com/file/d/1iIi7BW6eI8Yl4q465jUD-J0BgVqUXcUd/view?usp=sharing', 'riot_goods_header': '🔴 Ваши данные Valorant / Riot:\n\nДанные ниже выданы магазином в исходном формате.', 'tiktok_goods_header': '🎵 Ваши данные TikTok:\n\nДанные ниже выданы магазином в исходном формате.', 'mail_goods_header': '📧 Ваши данные Outlook / Hotmail:\n\n📨 Вход: https://outlook.office.com/mail/\nДанные ниже выданы магазином в исходном формате.\n\n📬 Последнее письмо можно запросить в этом чате командой: !mail_ваша@почта', 'goods_footer': '🙏 Проверьте товар и подтвердите заказ:\n{order_url}\n⭐ Будем рады отзыву!\n➖➖➖➖➖➖➖➖', 'refund': '➖➖➖➖➖➖➖➖\n😔 К сожалению, выдать товар по заказу #{order_id} не получилось.\n💸 Деньги возвращены. Приносим извинения!\n➖➖➖➖➖➖➖➖', 'delay': '➖➖➖➖➖➖➖➖\n⏳ Возникла задержка с выдачей заказа #{order_id}.\nПродавец уже уведомлён и решит вопрос в ближайшее время.\n➖➖➖➖➖➖➖➖'}
 LEGACY_DEFAULT_GOODS_HEADER = '✅ Ваш товар по заказу #{order_id}:'
 BUYER_MESSAGE_LABELS = {'payment_received': 'Оплата получена', 'goods_header': 'Заголовок выдачи Steam', 'riot_goods_header': 'Заголовок выдачи Riot', 'tiktok_goods_header': 'Заголовок выдачи TikTok', 'mail_goods_header': 'Заголовок выдачи Outlook', 'goods_footer': 'После выдачи', 'refund': 'Возврат денег', 'delay': 'Задержка / ручная проверка'}
-DEFAULT_CONFIG: Dict[str, Any] = {'api_key': '', 'base_url': 'https://api.dim4n4ik.shop', 'steam_api_key': '', 'steam_base_url': 'https://api.dim4n4ik.shop', 'mail_api_key': '', 'mail_base_url': 'https://mailapi.dim4n4ik.shop', 'plugin_enabled': True, 'format_account_data': True, 'auto_refund_enabled': False, 'low_balance_threshold_rub': 100.0, 'balance_check_interval_min': 10, 'notifications_enabled': True, 'notify_new_order': True, 'notify_success': True, 'notify_failure': True, 'notify_errors': True, 'notify_low_balance': True, 'notify_out_of_stock': True, 'buyer_messages': dict(DEFAULT_BUYER_MESSAGES), 'hidden_categories': None, 'auto_lots_by_stock': True, 'auto_reenable_api_lots': True, 'fp_auto_buffer': 25, 'fp_auto_sync_sec': 60, 'loss_protection': True, 'loss_min_margin_percent': 0, 'match_by_title': False, 'lot_cache': [], 'ignored_lot_ids': [], 'mail_catalog_migrated': False, 'buyer_mail_command_enabled': True, 'wholesale_enabled': False, 'wholesale_command': '!опт', 'wholesale_lot_ttl_min': 30, 'wholesale_price_basis': 'seller'}
+DEFAULT_CONFIG: Dict[str, Any] = {'api_key': '', 'base_url': 'https://api.dim4n4ik.shop', 'steam_api_key': '', 'steam_base_url': 'https://api.dim4n4ik.shop', 'mail_api_key': '', 'mail_base_url': 'https://mailapi.dim4n4ik.shop', 'plugin_enabled': True, 'format_account_data': True, 'auto_refund_enabled': False, 'low_balance_threshold_rub': 100.0, 'balance_check_interval_min': 10, 'notifications_enabled': True, 'notify_new_order': True, 'notify_success': True, 'notify_failure': True, 'notify_errors': True, 'notify_low_balance': True, 'notify_out_of_stock': True, 'buyer_messages': dict(DEFAULT_BUYER_MESSAGES), 'lot_buyer_messages': {}, 'hidden_categories': None, 'auto_lots_by_stock': True, 'auto_reenable_api_lots': True, 'fp_auto_buffer': 25, 'fp_auto_sync_sec': 60, 'loss_protection': True, 'loss_min_margin_percent': 0, 'match_by_title': False, 'lot_cache': [], 'ignored_lot_ids': [], 'mail_catalog_migrated': False, 'buyer_mail_command_enabled': True, 'buyer_stock_command_enabled': True, 'wholesale_enabled': False, 'wholesale_command': '!опт', 'wholesale_lot_ttl_min': 30, 'wholesale_price_basis': 'seller'}
 DEFAULT_STATS: Dict[str, Any] = {'total_orders': 0, 'total_failed': 0, 'total_qty': 0, 'total_revenue_rub': 0.0, 'total_cost_rub': 0.0, 'items': {}, 'last_order_at': ''}
 _STORAGE_TYPES = {'settings.json': dict, 'bindings.json': dict, 'pending_orders.json': dict, 'processed_orders.json': dict, 'order_log.json': list, 'mail_access.json': dict, 'stats.json': dict, 'auto_disabled_lots.json': dict, 'databases.json': dict, 'wholesale_lots.json': dict}
 FUNPAY_ORDER_QTY_MAX = 10
@@ -137,6 +139,7 @@ def _migration_merge_settings(value: Dict[str, Any]) -> Dict[str, Any]:
         if str(raw_messages.get('goods_header') or '') == LEGACY_DEFAULT_GOODS_HEADER:
             messages['goods_header'] = DEFAULT_BUYER_MESSAGES['goods_header']
     merged['buyer_messages'] = messages
+    merged['lot_buyer_messages'] = _normalize_lot_buyer_messages(value.get('lot_buyer_messages'))
     if not str(merged.get('steam_api_key') or '').strip() and str(value.get('api_key') or '').strip():
         merged['steam_api_key'] = str(value.get('api_key') or '').strip()
     if not str(merged.get('steam_base_url') or '').strip():
@@ -391,6 +394,14 @@ _seen: set = set()
 _rejected: Dict[str, float] = {}
 _config_lock = threading.RLock()
 _bindings_lock = threading.RLock()
+_tag_sync_wake = threading.Event()
+_tag_synced = {}
+_tag_sync_guard = threading.Lock()
+_tag_sync_status_lock = threading.RLock()
+_tag_sync_status = {'running': False, 'checked': 0, 'targets': 0, 'updated': 0,
+                    'already_correct': 0, 'errors': 0, 'last_report': None}
+_tag_sync_watchers = set()
+_tag_sync_verify_requested = False
 _orders_lock = threading.RLock()
 _stats_lock = threading.RLock()
 _database_lock = threading.RLock()
@@ -420,6 +431,8 @@ _ok_strikes: Dict[str, int] = {}
 _grp_select: Dict[int, Dict[str, Any]] = {}
 _db_product_idx: List[int] = []
 _mail_command_seen: Dict[str, float] = {}
+_stock_command_seen: Dict[str, float] = {}
+_stock_command_lock = threading.RLock()
 _wholesale_dialogs: Dict[str, Dict[str, Any]] = {}
 _wholesale_message_seen: Dict[str, float] = {}
 AUTO_LOT_CATEGORIES = (89, 938, 1350, 1907, 81, 612, 731)
@@ -441,7 +454,8 @@ TIKTOK_PRODUCT_TITLE = 'TikTok аккаунты'
 WHOLESALE_DEFAULT_MIN_QTY = 5
 WHOLESALE_DEFAULT_DISCOUNT = 10.0
 WHOLESALE_API_BATCH_QTY = API_QTY_MAX
-TAG_RE = re.compile('d4s:(\\d+)')
+TAG_RE = re.compile(r'd4s:(\d+)')
+LOT_TAG_RE = re.compile(r'd4lot:(\d+)', re.IGNORECASE)
 ORDER_PAID_RE = re.compile('оплатил(?:а)? заказ\\s*#([A-Za-z0-9]+)')
 INVISIBLE_RE = re.compile('[\u2061\u200b\u200c\u200d\ufeff]')
 def load_json(path: str, default: Any) -> Any:
@@ -503,14 +517,46 @@ def _buyer_messages() -> Dict[str, str]:
     if isinstance(raw, dict):
         merged.update({str(k): str(v) for k, v in raw.items() if k in merged})
     return merged
-def _buyer_message(key: str, **values: Any) -> str:
-    template = _buyer_messages().get(key, DEFAULT_BUYER_MESSAGES.get(key, ''))
-    context = {'order_id': '', 'order_url': '', 'product_title': '', 'qty': '', 'reason': ''}
+
+def _normalize_lot_buyer_messages(value: Any) -> Dict[str, Dict[str, str]]:
+    result: Dict[str, Dict[str, str]] = {}
+    if not isinstance(value, dict):
+        return result
+    for raw_lot_id, raw_messages in value.items():
+        lot_id = str(raw_lot_id or '').strip()
+        if not lot_id or not isinstance(raw_messages, dict):
+            continue
+        messages = {
+            str(key): str(message)
+            for key, message in raw_messages.items()
+            if str(key) in BUYER_MESSAGE_LABELS and isinstance(message, str) and message
+        }
+        if messages:
+            result[lot_id] = messages
+    return result
+
+def _lot_buyer_message_overrides(lot_id: str) -> Dict[str, str]:
+    all_messages = _normalize_lot_buyer_messages(cfg_get('lot_buyer_messages'))
+    return dict(all_messages.get(str(lot_id or ''), {}))
+
+def _buyer_message(key: str, lot_id: str='', **values: Any) -> str:
+    global_messages = _buyer_messages()
+    template = global_messages.get(key, DEFAULT_BUYER_MESSAGES.get(key, ''))
+    clean_lot_id = str(lot_id or '')
+    if clean_lot_id:
+        override = _lot_buyer_message_overrides(clean_lot_id).get(key)
+        if override:
+            template = override
+    context = {'order_id': '', 'order_url': '', 'product_title': '', 'qty': '', 'reason': '', 'lot_id': clean_lot_id}
     context.update({k: str(v) for k, v in values.items()})
     try:
         return template.format(**context)
     except Exception:
-        return DEFAULT_BUYER_MESSAGES.get(key, '').format(**context)
+        fallback = global_messages.get(key, DEFAULT_BUYER_MESSAGES.get(key, ''))
+        try:
+            return fallback.format(**context)
+        except Exception:
+            return DEFAULT_BUYER_MESSAGES.get(key, '')
 def _provider_name(provider: str) -> str:
     return 'mail' if str(provider or '').lower() == 'mail' else 'steam'
 def _provider_key_name(provider: str) -> str:
@@ -551,6 +597,64 @@ def _normalize_bindings(value: Any) -> Dict[str, Dict[str, Any]]:
     if not isinstance(value, dict):
         return {}
     return {str(k): _normalize_binding(v) for k, v in value.items() if isinstance(v, dict)}
+def _binding_tag_id(binding: Dict[str, Any]) -> int:
+
+    try:
+        alias = int(binding.get('funpay_tag_id') or 0)
+        if alias > 0:
+            return alias
+        return max(0, int(binding.get('product_id') or 0))
+    except (ValueError, TypeError):
+        return 0
+
+
+def _assign_unique_funpay_tags_locked() -> List[str]:
+
+    groups: Dict[int, List[str]] = {}
+    for lot_id, binding in _bindings.items():
+        try:
+            pid = int(binding.get('product_id') or 0)
+        except (TypeError, ValueError):
+            continue
+        if pid > 0:
+            groups.setdefault(pid, []).append(str(lot_id))
+
+    occupied = set(groups)
+    kept = {}
+    for lot_id in sorted(_bindings, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else str(k))):
+        binding = _bindings[lot_id]
+        try:
+            old = int(binding.get('funpay_tag_id') or 0)
+        except (TypeError, ValueError):
+            old = 0
+        if old >= 1000 and old not in occupied:
+            kept[lot_id] = old
+            occupied.add(old)
+
+    changed = []
+    nxt = 1000
+    for pid in sorted(groups):
+        lot_ids = sorted(groups[pid], key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else k))
+        for lot_id in lot_ids:
+            binding = _bindings[lot_id]
+            if len(lot_ids) > 1 and lot_id not in kept:
+                while nxt in occupied:
+                    nxt += 1
+                kept[lot_id] = nxt
+                occupied.add(nxt)
+                nxt += 1
+            new_tag = kept.get(lot_id)
+            old_tag = binding.get('funpay_tag_id')
+            if new_tag is None:
+                if 'funpay_tag_id' in binding:
+                    binding.pop('funpay_tag_id', None)
+                    changed.append(lot_id)
+            elif str(old_tag or '') != str(new_tag):
+                binding['funpay_tag_id'] = int(new_tag)
+                changed.append(lot_id)
+    return changed
+
+
 def _database_inventory_path(database_id: str) -> Path:
     clean = re.sub('[^A-Za-z0-9_-]', '', str(database_id or ''))[:64]
     if not clean:
@@ -984,7 +1088,11 @@ def _save_bindings() -> None:
         normalized = _normalize_bindings(_bindings)
         _bindings.clear()
         _bindings.update(normalized)
+        changed_tags = _assign_unique_funpay_tags_locked()
         save_json(BINDINGS_FILE, _bindings)
+        if changed_tags:
+            _log_event('funpay_tag_allocated', lot_ids=','.join(changed_tags))
+            _tag_sync_wake.set()
 def _prune_processed_locked(now: Optional[float]=None) -> int:
     now = float(now or time.time())
     cutoff = now - PROCESSED_RETENTION_SEC
@@ -1163,7 +1271,7 @@ def _format_account_data(value: str) -> str:
         result += f'\n\nРезервная почта: {parts[4]}\nПароль от резервной почты: {parts[5]}'
     return result if len(result) <= BUYER_MSG_LIMIT else original
 
-def _send_goods(order_id: str, chat_id, buyer_username: Optional[str], values: List[str], product_title: str='', qty: int=0, api_provider: str='steam', source_type: str='steam') -> Dict[str, Any]:
+def _send_goods(order_id: str, chat_id, buyer_username: Optional[str], values: List[str], product_title: str='', qty: int=0, api_provider: str='steam', source_type: str='steam', lot_id: str='') -> Dict[str, Any]:
     order_url = f'https://funpay.com/orders/{order_id}/'
     source_type = str(source_type or '').lower()
     if _provider_name(api_provider) == 'mail' or source_type == 'mail':
@@ -1174,7 +1282,7 @@ def _send_goods(order_id: str, chat_id, buyer_username: Optional[str], values: L
         header_key = 'riot_goods_header'
     else:
         header_key = 'goods_header'
-    header = _buyer_message(header_key, order_id=order_id, order_url=order_url, product_title=product_title, qty=qty)
+    header = _buyer_message(header_key, lot_id=lot_id, order_id=order_id, order_url=order_url, product_title=product_title, qty=qty)
     clean_values = [str(v).strip() for v in values if str(v).strip()]
     total_qty = max(len(clean_values), int(qty or 0))
     format_enabled = bool(cfg_get('format_account_data')) and header_key != 'mail_goods_header' and total_qty < 2
@@ -1205,7 +1313,7 @@ def _send_goods(order_id: str, chat_id, buyer_username: Optional[str], values: L
     goods_partial = any(results) and not goods_sent
     if goods_sent:
         _mark_order_delivered(str(order_id))
-    footer = _buyer_message('goods_footer', order_id=order_id, order_url=order_url, product_title=product_title, qty=qty)
+    footer = _buyer_message('goods_footer', lot_id=lot_id, order_id=order_id, order_url=order_url, product_title=product_title, qty=qty)
     footer_sent = _fp_send(chat_id, footer, buyer_username) if goods_sent else False
     _log_event('funpay_delivery', order_id=order_id, goods_messages=len(goods_messages), goods_sent=goods_sent, goods_partial=goods_partial, header_sent=header_sent, footer_sent=footer_sent)
     return {'goods_sent': goods_sent, 'goods_partial': goods_partial, 'header_sent': bool(header_sent), 'footer_sent': bool(footer_sent), 'goods_messages': len(goods_messages)}
@@ -1618,24 +1726,56 @@ def _sync_lot(lot_id: str, product_id: int) -> Tuple[Optional[str], bool, Option
     except Exception as e:
         return (None, False, f'не удалось прочитать лот: {e}')
     title = (getattr(lf, 'title_ru', '') or getattr(lf, 'title_en', '') or '').strip()
-    tag = f'd4s:{product_id}'
+    with _bindings_lock:
+        binding = _bindings.get(str(lot_id)) or {}
+        expected_pid = int(binding.get('product_id') or 0)
+        if binding and expected_pid != int(product_id):
+            return (title or None, False, 'привязка изменена во время синхронизации')
+        tag_id = _binding_tag_id(binding) if binding else int(product_id)
+    if tag_id <= 0:
+        return (title or None, False, 'не задан тег лота')
+    tag = f'd4s:{tag_id}'
     changed = False
     try:
-        desc_ru = getattr(lf, 'description_ru', '') or ''
-        if tag not in desc_ru:
-            base = TAG_RE.sub('', desc_ru).rstrip()
-            lf.description_ru = base + ('\n\n' if base else '') + tag
+        desc_ru = str(getattr(lf, 'description_ru', '') or '')
+        desc_en = str(getattr(lf, 'description_en', '') or '')
+
+        def replace_tags(desc: str) -> str:
+
+            tags = [int(m.group(1)) for m in TAG_RE.finditer(desc)]
+            if tags == [tag_id] and not LOT_TAG_RE.search(desc):
+                return desc
+            base = LOT_TAG_RE.sub('', TAG_RE.sub('', desc)).rstrip()
+            return base + ('\n\n' if base else '') + tag
+
+        fixed_ru = replace_tags(desc_ru)
+        if fixed_ru != desc_ru:
+            lf.description_ru = fixed_ru
             changed = True
-        desc_en = getattr(lf, 'description_en', '') or ''
-        if desc_en and tag not in desc_en:
-            base = TAG_RE.sub('', desc_en).rstrip()
-            lf.description_en = base + ('\n\n' if base else '') + tag
-            changed = True
+        if desc_en:
+            fixed_en = replace_tags(desc_en)
+            if fixed_en != desc_en:
+                lf.description_en = fixed_en
+                changed = True
         if changed:
-            _save_lot_fields_safe(lf)
+
+            with _bindings_lock:
+                latest = _bindings.get(str(lot_id)) or {}
+                if int(latest.get('product_id') or 0) != int(product_id) or _binding_tag_id(latest) != tag_id:
+                    return (title or None, False, 'привязка изменилась до сохранения лота')
+                _save_lot_fields_safe(lf)
+            verified = _get_lot_fields_safe(str(lot_id))
+            saved_ru = str(getattr(verified, 'description_ru', '') or '')
+            saved_en = str(getattr(verified, 'description_en', '') or '')
+            if [int(m.group(1)) for m in TAG_RE.finditer(saved_ru)] != [tag_id]:
+                return (title or None, False, 'после сохранения FunPay не вернул ожидаемый тег в описании RU')
+            if desc_en and [int(m.group(1)) for m in TAG_RE.finditer(saved_en)] != [tag_id]:
+                return (title or None, False, 'после сохранения FunPay не вернул ожидаемый тег в описании EN')
     except Exception as e:
-        return (title or None, False, f'тег не вписан: {e}')
+        return (title or None, False, f'не удалось синхронизировать тег: {e}')
     return (title or None, changed, None)
+
+
 def _parse_lot_ids(text: str) -> List[str]:
     ids: List[str] = []
     for tok in re.split('[\\s,;]+', (text or '').strip()):
@@ -2036,8 +2176,8 @@ def _create_wholesale_temp_lot(source_lot_id: str, chat_id: Any, buyer: str, qty
         payload['deactivate_after_sale'] = 'on'
         payload['price'] = ('%.2f' % float(total_price)).rstrip('0').rstrip('.')
 
-        source_desc_ru = str(source_payload.get('fields[desc][ru]') or '').strip()
-        source_desc_en = str(source_payload.get('fields[desc][en]') or '').strip()
+        source_desc_ru = LOT_TAG_RE.sub('', str(source_payload.get('fields[desc][ru]') or '')).strip()
+        source_desc_en = LOT_TAG_RE.sub('', str(source_payload.get('fields[desc][en]') or '')).strip()
 
         wholesale_ru = (
             f'Временный одноразовый оптовый лот на {qty} шт. '
@@ -2484,6 +2624,8 @@ def _save_auto_disabled() -> None:
     save_json(AUTO_DISABLED_FILE, _auto_disabled)
 def _apply_lot_sync(lot_id: str, product_id: int) -> str:
     title, wrote, err = _sync_lot(lot_id, product_id)
+    with _bindings_lock:
+        tag_id = _binding_tag_id(_bindings.get(str(lot_id)) or {'product_id': product_id})
     if title:
         with _bindings_lock:
             if lot_id in _bindings:
@@ -2492,11 +2634,11 @@ def _apply_lot_sync(lot_id: str, product_id: int) -> str:
     parts = []
     parts.append(f'🏷 Название: «{title}»' if title else '⚠️ Название не прочиталось')
     if wrote:
-        parts.append(f'✍️ Тег <code>d4s:{product_id}</code> вписан в описание лота')
+        parts.append(f'✍️ Тег <code>d4s:{tag_id}</code> вписан в описание лота')
     elif not err:
         parts.append('✔️ Тег уже в описании')
     if err:
-        parts.append(f'⚠️ {err}\nВпишите тег <code>d4s:{product_id}</code> в описание вручную')
+        parts.append(f'⚠️ {err}\nОжидаемый тег: <code>d4s:{tag_id}</code>')
     return '\n'.join(parts)
 _FLAG_RE = re.compile('[\\U0001F1E6-\\U0001F1FF]{2}')
 def _country_pair(src_product: str, dst_product: str) -> Tuple[Optional[str], Optional[str]]:
@@ -2589,7 +2731,7 @@ def _copy_lot(source_lot_id: str, product_id: int, dst_product_title: str, qty: 
         if new_title:
             lf.title_ru = new_title[:90]
         try:
-            lf.description_ru = TAG_RE.sub('', getattr(lf, 'description_ru', '') or '').rstrip()
+            lf.description_ru = LOT_TAG_RE.sub('', TAG_RE.sub('', getattr(lf, 'description_ru', '') or '')).rstrip()
         except Exception:
             pass
         try:
@@ -2664,7 +2806,7 @@ def _lot_id_candidates(value: Any, prefix: str, depth: int=0, seen=None) -> List
     return unique
 def _order_texts(value: Any) -> List[str]:
     result = []
-    for attr in ('full_description', 'description', 'short_description', 'title'):
+    for attr in ('title', 'short_description', 'full_description', 'description', 'payment_notice'):
         raw = _object_value(value, attr)
         if raw:
             text = _clean_text(str(raw))
@@ -2680,43 +2822,339 @@ def _binding_exact_titles(bindings: Dict[str, Dict[str, Any]]) -> Dict[str, set]
             if text:
                 result[str(key)].add(text)
     return result
+def _delivery_signature(binding: Dict[str, Any]) -> Tuple[Any, ...]:
+    b = _normalize_binding(binding)
+    mode = str(b.get('delivery_mode') or 'api').lower()
+    provider = _provider_name(str(b.get('api_provider') or 'steam'))
+    return (
+        bool(b.get('enabled', True)),
+        mode,
+        provider,
+        str(b.get('source_type') or 'steam').lower(),
+        int(b.get('product_id') or 0),
+        str(b.get('database_id') or '') if mode == 'database' else '',
+        _binding_qty_per_unit(b),
+        bool(b.get('wholesale_temp', False)),
+    )
+
+
+def _title_for_lot_match(value: Any) -> str:
+    text = unicodedata.normalize('NFKC', _clean_text(str(value or '')).casefold())
+    return re.sub(r'[^\wа-яё]+', '', text, flags=re.IGNORECASE)
+
+
+def _binding_candidate_rows(matches: List[Tuple[str, Dict[str, Any]]]) -> List[str]:
+    cache = {str(item.get('lot_id')): str(item.get('title') or '') for item in _cached_funpay_lots() if isinstance(item, dict)}
+    lines = []
+    for lot_id, binding in matches:
+        mode = str(binding.get('delivery_mode') or 'api').lower()
+        qty = _binding_qty_per_unit(binding)
+        title = str(binding.get('lot_name') or cache.get(lot_id) or binding.get('product_title') or 'Название не найдено')
+        title = html.escape(_clean_text(title)[:95])
+        source = f'База {html.escape(str(binding.get("database_id") or "?"))}' if mode == 'database' else 'API'
+        lines.append(f'• <code>{lot_id}</code> — {title} | {source} ×{qty}')
+    return lines
+
+
+def _manual_order_candidate_ids(full: Any) -> List[str]:
+    texts = _order_texts(full)
+    unique_ids = {str(m.group(1)) for txt in texts for m in LOT_TAG_RE.finditer(txt)}
+    if unique_ids:
+        if len(unique_ids) != 1:
+            return []
+        selected = next(iter(unique_ids))
+        bindings = _configured_bindings()
+        return [selected] if selected in bindings and bindings[selected].get('enabled', True) else []
+    tags = {int(m.group(1)) for txt in texts for m in TAG_RE.finditer(txt)}
+    if len(tags) != 1:
+        return []
+    pid = next(iter(tags))
+    bindings = _configured_bindings()
+    exact = [lot_id for lot_id, binding in bindings.items()
+             if _binding_tag_id(binding) == pid and binding.get('enabled', True)]
+    if exact:
+        return exact
+
+    return [lot_id for lot_id, binding in bindings.items()
+            if int(binding.get('product_id') or 0) == pid and binding.get('enabled', True)]
+
+
+def _manual_order_choice(chat_id: int, oid: str) -> None:
+    full = cardinal.account.get_order(oid)
+    order_id = str(_object_value(full, 'id') or '')
+    if order_id != oid:
+        raise ValueError('FunPay вернул другой заказ')
+    status = _order_status_name(full)
+    if status != 'PAID':
+        raise ValueError(f'Статус не PAID: {status or "неизвестен"}')
+    with _orders_lock:
+        if oid in _pending or oid in _processed or oid in _seen:
+            raise ValueError('Заказ уже обработан или находится в очереди')
+    ids = _manual_order_candidate_ids(full)
+    if not ids:
+        raise ValueError('Нет безопасно определяемых вариантов для выбора')
+    binds = _configured_bindings()
+    pairs = [(lot_id, binds[lot_id]) for lot_id in ids]
+    rows = [[(f'Лот {lot_id} · ×{_binding_qty_per_unit(b)} · {"База" if b.get("delivery_mode") == "database" else "API"}',
+              f'd4s_order_manual_select:{oid}:{lot_id}')]
+            for lot_id, b in pairs[:12]]
+    rows.append([('❌ Отмена', 'd4s_maintenance')])
+    title = html.escape(str(_object_value(full, 'title') or _object_value(full, 'short_description') or 'Название не предоставлено')[:200])
+    _tg_send(chat_id,
+             f'🔎 <b>Заказ #{oid} оплачен</b>\n'
+             f'Название на FunPay: {title}\n\n'
+             'Выберите лот <b>только после проверки названия и количества</b>:\n'
+             + '\n'.join(_binding_candidate_rows(pairs)[:12])
+             + '\n\nВыбор лота ещё не покупает и не отправляет товар.',
+             _make_kb(rows))
+
+
+def _order_status_name(order: Any) -> str:
+    raw = _object_value(order, 'status')
+    return str(getattr(raw, 'name', None) or getattr(raw, 'value', None) or raw or '').upper().split('.')[-1]
+
+
+def _same_product_binding(matches: List[Tuple[str, Dict[str, Any]]],
+                          texts: List[str]) -> Optional[Tuple[str, Dict[str, Any], str]]:
+    if not matches:
+        return None
+    candidate_bindings = {key: binding for key, binding in matches}
+    titles = _binding_exact_titles(candidate_bindings)
+    matched_ids = set()
+    for txt in texts:
+        order_title = _title_for_lot_match(txt)
+        if not order_title:
+            continue
+        for key, names in titles.items():
+            for name in names:
+                lot_title = _title_for_lot_match(name)
+                if len(lot_title) >= 18 and (lot_title == order_title or lot_title in order_title):
+                    matched_ids.add(key)
+    if len(matched_ids) == 1:
+        key = next(iter(matched_ids))
+        if candidate_bindings[key].get('enabled', True):
+            return (key, candidate_bindings[key], 'description_tag_exact_title')
+        return None
+    candidates = [(key, binding) for key, binding in matches if key in matched_ids] if matched_ids else matches
+    if not all(bool(binding.get('enabled', True)) for _, binding in candidates):
+        return None
+    if len({_delivery_signature(binding) for _, binding in candidates}) == 1:
+        key, binding = min(candidates, key=lambda pair: (not pair[0].isdigit(), int(pair[0]) if pair[0].isdigit() else pair[0]))
+        return (key, binding, 'description_tag_equivalent_lots')
+    return None
+
+
+def _direct_lot_id_candidates(value: Any, prefix: str) -> List[Tuple[str, str]]:
+    result = []
+    candidate = _lot_id_text(_object_value(value, 'lot_id'))
+    if candidate:
+        result.append((f'{prefix}.lot_id', candidate))
+    lot = _object_value(value, 'lot')
+    scalar = _lot_id_text(lot)
+    if scalar:
+        result.append((f'{prefix}.lot', scalar))
+    else:
+        nested = _lot_id_text(_object_value(lot, 'id'))
+        if nested:
+            result.append((f'{prefix}.lot.id', nested))
+    return result
+
+
+def _candidate_kind(source: str) -> str:
+    path = str(source or '').lower()
+    if path.endswith('.lot_id') or path.endswith('.lot') or path.endswith('.lot.id'):
+        return 'lot'
+    if path.endswith('.offer_id') or path.endswith('.offer') or path.endswith('.offer.id'):
+        return 'offer'
+    return ''
+
+
+def _select_unambiguous_lot_candidate(candidates: List[Tuple[str, str]], oid: str, kind: str):
+    unique = {}
+    for source, lot_id in candidates:
+        unique.setdefault(str(lot_id), source)
+    if not unique:
+        return None
+    if len(unique) != 1:
+        _log_event(
+            'binding_ambiguous',
+            level=logging.ERROR,
+            order_id=oid or '?',
+            candidate_kind=kind,
+            candidates=';'.join(f'{source}:{lot_id}' for source, lot_id in candidates),
+        )
+        logger.error(
+            f'{LP} #{oid or "?"} ambiguous {kind} lot identifiers: '
+            f'{[(source, lot_id) for source, lot_id in candidates]}'
+        )
+        return None
+    lot_id, source = next(iter(unique.items()))
+    return (lot_id, source)
+
+
 def _find_binding(order, event) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
     bindings = _configured_bindings()
     if not bindings:
         return (None, None)
+
     oid = str(_object_value(order, 'id') or '')
-    candidates = []
-    candidates.extend(_lot_id_candidates(event, 'event'))
-    candidates.extend(_lot_id_candidates(order, 'order'))
-    for source, lot_id in candidates:
+    direct_candidates = []
+    direct_candidates.extend(_direct_lot_id_candidates(order, 'order'))
+    direct_candidates.extend(_direct_lot_id_candidates(event, 'event'))
+    full_order = None
+
+    selected = _select_unambiguous_lot_candidate(direct_candidates, oid, 'direct_lot_id')
+    all_candidates = list(direct_candidates)
+
+    if selected is None and not direct_candidates:
+        recursive = []
+        recursive.extend(_lot_id_candidates(order, 'order'))
+        recursive.extend(_lot_id_candidates(event, 'event'))
+        lot_candidates = [(source, lot_id) for source, lot_id in recursive if _candidate_kind(source) == 'lot']
+        offer_candidates = [(source, lot_id) for source, lot_id in recursive if _candidate_kind(source) == 'offer']
+        all_candidates.extend(recursive)
+
+        if lot_candidates:
+            selected = _select_unambiguous_lot_candidate(lot_candidates, oid, 'nested_lot_id')
+        elif offer_candidates:
+            selected = _select_unambiguous_lot_candidate(offer_candidates, oid, 'offer_id')
+
+        if not recursive and cardinal is not None and getattr(cardinal, 'account', None) is not None and oid:
+            try:
+                full_order = cardinal.account.get_order(oid)
+                full_direct = _direct_lot_id_candidates(full_order, 'get_order')
+                if full_direct:
+                    all_candidates.extend(full_direct)
+                    selected = _select_unambiguous_lot_candidate(full_direct, oid, 'get_order_lot_id')
+                else:
+                    full_recursive = _lot_id_candidates(full_order, 'get_order')
+                    all_candidates.extend(full_recursive)
+                    full_lots = [(source, lot_id) for source, lot_id in full_recursive if _candidate_kind(source) == 'lot']
+                    full_offers = [(source, lot_id) for source, lot_id in full_recursive if _candidate_kind(source) == 'offer']
+                    if full_lots:
+                        selected = _select_unambiguous_lot_candidate(full_lots, oid, 'get_order_nested_lot_id')
+                    elif full_offers:
+                        selected = _select_unambiguous_lot_candidate(full_offers, oid, 'get_order_offer_id')
+            except Exception as e:
+                logger.warning(f'{LP} get_order({oid}) для матчинга: {e}')
+
+    if selected is not None:
+        lot_id, source = selected
         if lot_id in bindings:
-            return (lot_id, bindings[lot_id])
-    texts = _order_texts(order)
-    full = None
-    if cardinal is not None and getattr(cardinal, 'account', None) is not None and oid:
-        try:
-            full = cardinal.account.get_order(oid)
-            candidates.extend(_lot_id_candidates(full, 'get_order'))
-            for text in _order_texts(full):
-                if text not in texts:
-                    texts.append(text)
-        except Exception as e:
-            logger.warning(f'{LP} get_order({oid}) для матчинга: {e}')
-    seen_ids = []
-    for source, lot_id in candidates:
-        if lot_id not in seen_ids:
-            seen_ids.append(lot_id)
-        if lot_id in bindings:
+            binding = bindings[lot_id]
+            _log_event(
+                'binding_match',
+                order_id=oid or '?',
+                lot_id=lot_id,
+                source=source,
+                mode=binding.get('delivery_mode'),
+                database_id=binding.get('database_id') or '',
+            )
             logger.info(f'{LP} #{oid or "?"} matched lot={lot_id} source={source}')
-            return (lot_id, bindings[lot_id])
+            return (lot_id, binding)
+
+        _log_event(
+            'binding_id_unmatched',
+            level=logging.WARNING,
+            order_id=oid or '?',
+            lot_id=lot_id,
+            source=source,
+            configured_lot_ids=','.join(sorted(bindings.keys())),
+        )
+        logger.warning(
+            f'{LP} #{oid or "?"} received unconfigured lot_id={lot_id} from {source}; '
+            'title/product fallback disabled to prevent delivery from another lot'
+        )
+        return (None, None)
+
+    if all_candidates:
+        candidate_ids = list(dict.fromkeys(lot_id for _, lot_id in all_candidates))
+        _log_event(
+            'binding_id_unresolved',
+            level=logging.WARNING,
+            order_id=oid or '?',
+            candidate_lot_ids=','.join(candidate_ids),
+            configured_lot_ids=','.join(sorted(bindings.keys())),
+        )
+        return (None, None)
+
+    texts = _order_texts(order)
+    payment_notice = _object_value(event, 'payment_notice')
+    if payment_notice:
+        texts.append(_clean_text(str(payment_notice)))
+    if full_order is not None:
+        for text in _order_texts(full_order):
+            if text not in texts:
+                texts.append(text)
+
+    unique_ids = {str(m.group(1)) for txt in texts for m in LOT_TAG_RE.finditer(txt or '')}
+    if unique_ids:
+        if len(unique_ids) == 1:
+            unique_lot_id = next(iter(unique_ids))
+            if unique_lot_id in bindings:
+                binding = bindings[unique_lot_id]
+                if binding.get('enabled', True):
+                    _log_event('binding_match', order_id=oid or '?', lot_id=unique_lot_id,
+                               source='unique_lot_tag')
+                    return unique_lot_id, binding
+        _log_event('binding_unique_tag_invalid', level=logging.WARNING, order_id=oid or '?',
+                   candidate_lot_ids=','.join(sorted(unique_ids)))
+        return None, None
+
     for txt in texts:
         m = TAG_RE.search(txt or '')
         if m:
             pid = int(m.group(1))
-            matches = [(k, b) for k, b in bindings.items() if int(b.get('product_id', -1)) == pid]
+            matches = [(k, b) for k, b in bindings.items() if _binding_tag_id(b) == pid]
+            if not matches:
+
+                matches = [(k, b) for k, b in bindings.items()
+                           if int(b.get('product_id') or 0) == pid]
             if len(matches) == 1:
-                logger.info(f'{LP} #{oid or "?"} matched lot={matches[0][0]} source=description_tag')
-                return matches[0]
+                lot_id, binding = matches[0]
+                _log_event(
+                    'binding_match',
+                    order_id=oid or '?',
+                    lot_id=lot_id,
+                    source='description_tag',
+                    mode=binding.get('delivery_mode'),
+                    database_id=binding.get('database_id') or '',
+                )
+                logger.info(f'{LP} #{oid or "?"} matched lot={lot_id} source=description_tag')
+                return (lot_id, binding)
+            if len(matches) > 1:
+                selected_shared = _same_product_binding(matches, texts)
+                if selected_shared is not None:
+                    lot_id, binding, match_source = selected_shared
+                    _log_event(
+                        'binding_match', order_id=oid or '?', lot_id=lot_id,
+                        source=match_source, product_id=pid,
+                        candidate_lot_ids=','.join(key for key, _ in matches),
+                    )
+                    logger.info(
+                        f'{LP} #{oid or "?"} matched lot={lot_id} source={match_source}; '
+                        f'shared product_id={pid}'
+                    )
+                    return (lot_id, binding)
+                ids = ','.join(key for key, _ in matches)
+                _log_event(
+                    'binding_ambiguous',
+                    level=logging.ERROR,
+                    order_id=oid or '?',
+                    candidate_kind='description_tag',
+                    product_id=pid,
+                    candidate_lot_ids=ids,
+                )
+                _notify_admin(
+                    f'⚠️ <b>Для заказа #{oid} нужен выбор лота</b>\n'
+                    f'Товар API: {pid}\nЛоты: {ids}\n'
+                    + '\n'.join(_binding_candidate_rows(matches)) + '\n\n'
+                    'Товар НЕ закупался. Сверьте название объявления и количество, затем выберите лот.',
+                    keyboard=_make_kb([[("🔎 Выбрать лот для заказа", f'd4s_order_manual_pick:{oid}')]]),
+                    etype='failure',
+                )
+                return (None, None)
+
     exact_titles = _binding_exact_titles(bindings)
     for txt in texts:
         exact = _clean_text(txt).casefold()
@@ -2725,8 +3163,28 @@ def _find_binding(order, event) -> Tuple[Optional[str], Optional[Dict[str, Any]]
         matches = [key for key, names in exact_titles.items() if exact in names]
         if len(matches) == 1:
             key = matches[0]
+            binding = bindings[key]
+            _log_event(
+                'binding_match',
+                order_id=oid or '?',
+                lot_id=key,
+                source='exact_title',
+                mode=binding.get('delivery_mode'),
+                database_id=binding.get('database_id') or '',
+            )
             logger.info(f'{LP} #{oid or "?"} matched lot={key} source=exact_title')
-            return (key, bindings[key])
+            return (key, binding)
+        if len(matches) > 1:
+            _log_event(
+                'binding_ambiguous',
+                level=logging.ERROR,
+                order_id=oid or '?',
+                candidate_kind='exact_title',
+                candidate_lot_ids=','.join(matches),
+                title=exact[:160],
+            )
+            return (None, None)
+
     title = texts[0] if texts else ''
     if title and cfg_get('match_by_title'):
         norm = _norm_title(title)
@@ -2737,11 +3195,38 @@ def _find_binding(order, event) -> Tuple[Optional[str], Optional[Dict[str, Any]]
                 matches.append(key)
         if len(matches) == 1:
             key = matches[0]
+            binding = bindings[key]
+            _log_event(
+                'binding_match',
+                order_id=oid or '?',
+                lot_id=key,
+                source='normalized_title',
+                mode=binding.get('delivery_mode'),
+                database_id=binding.get('database_id') or '',
+            )
             logger.info(f'{LP} #{oid or "?"} matched lot={key} source=normalized_title')
-            return (key, bindings[key])
-    _log_event('binding_miss', order_id=oid or '?', candidate_lot_ids=','.join(seen_ids) if seen_ids else 'none', configured_lot_ids=','.join(sorted(bindings.keys())) if bindings else 'none', title=title[:160] or 'none')
-    logger.info(f'{LP} #{oid or "?"} binding not found: lot_ids={seen_ids or "none"} configured={list(bindings.keys()) or "none"} title={title[:160] or "none"}')
+            return (key, binding)
+        if len(matches) > 1:
+            _log_event(
+                'binding_ambiguous',
+                level=logging.ERROR,
+                order_id=oid or '?',
+                candidate_kind='normalized_title',
+                candidate_lot_ids=','.join(matches),
+                title=norm[:160],
+            )
+            return (None, None)
+
+    _log_event(
+        'binding_miss',
+        order_id=oid or '?',
+        candidate_lot_ids='none',
+        configured_lot_ids=','.join(sorted(bindings.keys())) if bindings else 'none',
+        title=title[:160] or 'none',
+    )
+    logger.info(f'{LP} #{oid or "?"} binding not found: lot_ids=none configured={list(bindings.keys()) or "none"} title={title[:160] or "none"}')
     return (None, None)
+
 def _handle_new_order_work(cardinal_obj, event, *args) -> None:
     global cardinal
     if cardinal is None:
@@ -2762,6 +3247,10 @@ def _handle_new_order_work(cardinal_obj, event, *args) -> None:
     except Exception as e:
         logger.error(f'{LP} #{oid} ошибка матчинга: {e}')
         key, binding = (None, None)
+    if binding and not binding.get('enabled', True):
+        _log_event('order_binding_disabled', level=logging.WARNING, order_id=oid, lot_id=key)
+        _notify_admin(f'⚠️ Заказ #{oid}: привязка лота {key} отключена. Товар не закупался.', etype='failure')
+        binding = None
     if not binding:
         with _orders_lock:
             _seen.discard(oid)
@@ -2787,9 +3276,30 @@ def _handle_new_order_work(cardinal_obj, event, *args) -> None:
     product_title = str(binding.get('product_title') or f'товар {product_id}')
     if mode == 'database':
         db = _database_by_id(database_id)
-        if db:
-            product_id = int(db['product_id'])
-            product_title = str(db.get('product_title') or product_title)
+        if not db:
+            _log_event(
+                'order_database_binding_invalid',
+                level=logging.ERROR,
+                order_id=oid,
+                lot_id=key,
+                database_id=database_id or 'missing',
+            )
+            logger.error(f'{LP} #{oid} lot={key} has invalid database_id={database_id or "missing"}; order is not processed')
+            with _orders_lock:
+                _seen.discard(oid)
+                _rejected[oid] = time.time()
+                if len(_rejected) > 1000:
+                    for rejected_id in sorted(_rejected, key=_rejected.get)[:500]:
+                        _rejected.pop(rejected_id, None)
+            _notify_admin(
+                f'⚠️ <b>Заказ #{oid}: неверная привязка базы</b>\n'
+                f'Лот: {key}\nБаза: {database_id or "не указана"}\n'
+                'Автоматическая выдача остановлена, товар не отправлялся. Проверьте привязку лота.',
+                etype='failure',
+            )
+            return
+        product_id = int(db['product_id'])
+        product_title = str(db.get('product_title') or product_title)
     currency = ''
     try:
         cur = getattr(order, 'currency', None)
@@ -2804,12 +3314,12 @@ def _handle_new_order_work(cardinal_obj, event, *args) -> None:
     source_type = str(od.get('source_type') or '').lower()
     source = 'база' if mode == 'database' else ('Mail API' if provider == 'mail' else ('TikTok API' if source_type == 'tiktok' else ('Valorant / Riot API' if source_type == 'riot' else 'Steam API')))
     logger.info(f"{LP} #{oid} наш заказ: lot={key} mode={mode} product={product_id} qty={qty} price={od['price_rub']} {currency}")
-    _log_event('order_received', order_id=oid, lot_id=key, mode=mode, product_id=product_id, qty=qty, buyer=od['buyer'])
+    _log_event('order_received', order_id=oid, lot_id=key, mode=mode, product_id=product_id, database_id=database_id if mode == 'database' else '', qty=qty, buyer=od['buyer'])
     _notify_admin(f"🛒 <b>Новый заказ #{oid}</b>\n📦 {product_title} ×{qty}\n👤 {od['buyer']}\n🚚 Источник: {source}\n💵 Продажа: {od['price_rub']:.2f} {od['currency'] or '₽'}", etype='new_order')
     if not binding.get('wholesale_temp') and qty > FUNPAY_ORDER_QTY_MAX:
         _fail_order(oid, ShopApiError(0, 'qty_limit', f'Запрошено {qty} шт., максимум для обычного заказа — {FUNPAY_ORDER_QTY_MAX} шт.'))
         return
-    _fp_send(od['chat_id'], _buyer_message('payment_received', order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=product_title, qty=qty), od['buyer'])
+    _fp_send(od['chat_id'], _buyer_message('payment_received', lot_id=od.get('lot_key', ''), order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=product_title, qty=qty), od['buyer'])
     threading.Thread(target=process_order, args=(oid,), daemon=True).start()
 def _safe_archive_name(value: str, fallback: str) -> str:
     raw = str(value or '').split(':', 1)[0].strip()
@@ -3024,7 +3534,7 @@ def _process_order_work(oid: str) -> None:
             current['sending_started_at'] = time.time()
             _save_orders_state()
     _log_event('order_sending', order_id=oid, mode=delivery_mode, qty=len(values))
-    delivery = _send_goods(oid, od['chat_id'], od['buyer'], values, od['product_title'], od['qty'], str(od.get('api_provider') or 'steam'), str(od.get('source_type') or 'steam'))
+    delivery = _send_goods(oid, od['chat_id'], od['buyer'], values, od['product_title'], od['qty'], str(od.get('api_provider') or 'steam'), str(od.get('source_type') or 'steam'), str(od.get('lot_key') or ''))
     cost_kop = int(result.get('cost_kop') or 0)
     if not delivery.get('goods_sent'):
         with _orders_lock:
@@ -3157,10 +3667,10 @@ def _fail_order(oid: str, err: ShopApiError) -> None:
     if auto_refund:
         refunded = _try_refund(oid)
         if refunded:
-            _fp_send(od['chat_id'], _buyer_message('refund', order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=od['product_title'], qty=od['qty'], reason=human + extra), od['buyer'])
+            _fp_send(od['chat_id'], _buyer_message('refund', lot_id=od.get('lot_key', ''), order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=od['product_title'], qty=od['qty'], reason=human + extra), od['buyer'])
             _finish_order(oid, 'FAILED_REFUNDED')
     if not refunded:
-        _fp_send(od['chat_id'], _buyer_message('delay', order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=od['product_title'], qty=od['qty'], reason=human + extra), od['buyer'])
+        _fp_send(od['chat_id'], _buyer_message('delay', lot_id=od.get('lot_key', ''), order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=od['product_title'], qty=od['qty'], reason=human + extra), od['buyer'])
     kb = None
     if not refunded:
         kb = _make_kb([[('🔁 Повторить закупку', f'd4s_retry:{oid}'), ('↩️ Вернуть деньги', f'd4s_refund:{oid}')]])
@@ -3176,7 +3686,7 @@ def _manual_check(oid: str, reason: str) -> None:
         od['error'] = reason
         _save_orders_state()
     logger.error(f'{LP} #{oid} требует проверки: {reason}')
-    _fp_send(od['chat_id'], _buyer_message('delay', order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=od['product_title'], qty=od['qty'], reason=reason), od['buyer'])
+    _fp_send(od['chat_id'], _buyer_message('delay', lot_id=od.get('lot_key', ''), order_id=oid, order_url=f'https://funpay.com/orders/{oid}/', product_title=od['product_title'], qty=od['qty'], reason=reason), od['buyer'])
     if str(od.get('delivery_mode') or 'api') == 'database' and od.get('database_reserved'):
         kb = _database_manual_resolution_kb(oid)
         help_text = '\n\nРезерв базы сохранён. Выберите действие только после ручной проверки чата покупателя.'
@@ -3449,6 +3959,114 @@ def _handle_mail_command(event: Any, msg: Any, text: str) -> bool:
         _fp_send(chat_id, '❌ Не удалось получить письмо из-за временной ошибки. Попробуйте ещё раз позже.')
         _log_event('mail_command_error', level=logging.ERROR, login=login, chat_id=chat_id, error=str(e)[:200])
     return True
+STOCK_COMMAND_RE = re.compile(r'!(?:сток|stock)(?:_|\s+)([0-9]{1,18})', re.IGNORECASE)
+STOCK_COMMAND_HELP_RE = re.compile(r'!(?:сток|stock)_?', re.IGNORECASE)
+
+
+def _stock_command_claim(event: Any, msg: Any, chat_id: int, text: str) -> bool:
+    now = time.time()
+    message_id = None
+    for obj in (msg, event):
+        message_id = getattr(obj, 'id', None) or getattr(obj, 'message_id', None)
+        if message_id is not None:
+            break
+    key = f'{chat_id}:{message_id or text.casefold()}'
+    with _stock_command_lock:
+        for old_key, ts in list(_stock_command_seen.items()):
+            if now - ts > 60:
+                _stock_command_seen.pop(old_key, None)
+        if key in _stock_command_seen:
+            return False
+        _stock_command_seen[key] = now
+    return True
+
+
+def _stock_lot_by_tag(tag_id: int) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+
+
+    with _bindings_lock:
+        matches = [(str(lot_id), dict(binding)) for lot_id, binding in _bindings.items()
+                   if isinstance(binding, dict) and _binding_tag_id(binding) == tag_id]
+    if len(matches) != 1:
+        if len(matches) > 1:
+            _log_event('stock_command_ambiguous_tag', level=logging.WARNING, tag_id=tag_id, matches=len(matches))
+        return None, None
+    lot_id, binding = matches[0]
+    if binding.get('wholesale_temp') or _is_lot_ignored(lot_id):
+        return None, None
+    return lot_id, binding
+
+
+def _stock_command_quantity(binding: Dict[str, Any]) -> int:
+
+    if str(binding.get('delivery_mode') or 'api') == 'database':
+        database_id = str(binding.get('database_id') or '')
+        with _database_lock:
+            path = _database_inventory_path(database_id)
+            if not path.is_file():
+                raise ValueError('Database inventory missing')
+            raw = _raw_json(path, dict)
+            if raw is None or not isinstance(raw.get('available'), list):
+                raise ValueError('Database inventory invalid')
+            available = len(_load_database_inventory(database_id)['available'])
+    else:
+        provider = _provider_name(str(binding.get('api_provider') or 'steam'))
+        product_id = int(binding.get('product_id') or 0)
+        if product_id <= 0 or _get_client(provider) is None:
+            raise ValueError('API source not configured')
+
+        catalog = _get_catalog_cached(max_age=5.0, provider=provider)
+        item = next((row for row in catalog if isinstance(row, dict)
+                     and str(row.get('id')) == str(product_id)), None)
+        if item is None or item.get('in_stock') is None:
+            raise ValueError('API product stock unavailable')
+        available = int(item['in_stock'])
+    return max(0, available // _binding_qty_per_unit(binding))
+
+
+def _handle_stock_command(event: Any, msg: Any, text: str) -> bool:
+    clean = str(text or '').strip()
+    match = STOCK_COMMAND_RE.fullmatch(clean)
+    if not match and not STOCK_COMMAND_HELP_RE.fullmatch(clean):
+        return False
+
+    chat_id = _message_chat_id(event, msg)
+    if chat_id is None or not _wholesale_is_buyer_message(msg):
+        return True
+    if not _stock_command_claim(event, msg, chat_id, clean):
+        return True
+    if not cfg_get('buyer_stock_command_enabled'):
+        _fp_send(chat_id, '📦 Проверка остатков сейчас отключена продавцом.')
+        return True
+    if not match or int(match.group(1)) <= 0:
+        _fp_send(chat_id, '📦 Укажите ID из описания лота. Например: !сток_1000')
+        return True
+    tag_id = int(match.group(1))
+    try:
+        lot_id, binding = _stock_lot_by_tag(tag_id)
+        if binding is None:
+            _fp_send(chat_id, f'❌ Лот с ID {tag_id} не найден. Проверьте ID в описании товара.')
+            return True
+        if not binding.get('enabled', True):
+            _fp_send(chat_id, f'📦 Лот {tag_id} сейчас недоступен.')
+            return True
+        stock = _stock_command_quantity(binding)
+        title = _clean_text(str(binding.get('lot_name') or ''))
+        if not title:
+            lot = next((row for row in _cached_funpay_lots() if str(row.get('lot_id')) == lot_id), {})
+            title = _clean_text(str(lot.get('title') or binding.get('product_title') or ''))
+        lines = [f'📦 Остаток товара (ID {tag_id})']
+        if title:
+            lines.append(title[:180])
+        lines.append(f'В наличии: {stock} шт.' if stock else 'В наличии: 0 шт. — товар закончился.')
+        _fp_send(chat_id, '\n'.join(lines))
+        _log_event('stock_command_ok', tag_id=tag_id, lot_id=lot_id, chat_id=chat_id, stock=stock)
+    except Exception as e:
+        _fp_send(chat_id, '⚠️ Не удалось проверить остаток. Попробуйте немного позже.')
+        _log_event('stock_command_error', level=logging.WARNING, tag_id=tag_id, chat_id=chat_id, error=str(e)[:200])
+    return True
+
+
 def _handle_new_message_work(cardinal_obj, event, *args) -> None:
     global cardinal
     if cardinal is None:
@@ -3457,6 +4075,8 @@ def _handle_new_message_work(cardinal_obj, event, *args) -> None:
         return
     msg = getattr(event, 'message', None) or event
     text = _clean_text(str(getattr(msg, 'content', None) or getattr(msg, 'text', None) or ''))
+    if _handle_stock_command(event, msg, text):
+        return
     if _handle_wholesale_message(event, msg, text):
         return
     if _handle_mail_command(event, msg, text):
@@ -3479,7 +4099,7 @@ def _handle_new_message_work(cardinal_obj, event, *args) -> None:
     if status and 'PAID' not in status.upper():
         return
     logger.info(f'{LP} #{oid} перехвачен из сообщения (fallback)')
-    handle_new_order(cardinal, SimpleNamespace(order=full, lot_id=_object_value(full, 'lot_id'), offer_id=_object_value(full, 'offer_id')))
+    handle_new_order(cardinal, SimpleNamespace(order=full, lot_id=_object_value(full, 'lot_id'), offer_id=_object_value(full, 'offer_id'), payment_notice=text))
 def _balance_loop(stop_event: Optional[threading.Event]=None, generation: Optional[int]=None) -> None:
     global _low_balance_alerted, _mail_low_balance_alerted
     event = stop_event or _stop_event
@@ -3600,6 +4220,10 @@ def _cleanup_runtime_memory() -> None:
     for key, ts in list(_mail_command_seen.items()):
         if now - float(ts or 0) > 60:
             _mail_command_seen.pop(key, None)
+    with _stock_command_lock:
+        for key, ts in list(_stock_command_seen.items()):
+            if now - ts > 60:
+                _stock_command_seen.pop(key, None)
     with _orders_lock:
         for key, ts in list(_rejected.items()):
             if now - float(ts or 0) > RUNTIME_EPHEMERAL_TTL_SEC:
@@ -3624,11 +4248,146 @@ def _stock_loop(stop_event: Optional[threading.Event]=None, generation: Optional
             interval = 60
         if event.wait(interval) or (generation is not None and generation != _runtime_generation):
             break
+def _tag_sync_report_text(report: Dict[str, int]) -> str:
+    if report.get('fatal'):
+        return '❌ Синхронизация тегов завершилась с ошибкой: ' + str(report['fatal'])[:250]
+    if report.get('interrupted'):
+        return '⏹ Проверка тегов была прервана перезапуском плагина.'
+    return (
+        '🏷 <b>Проверка уникальных тегов d4s завершена</b>\n\n'
+        f'🔗 Привязок: {report["bindings"]}\n'
+        f'♻️ Групп с повторами: {report["duplicate_groups"]} '
+        f'(лотов: {report["duplicate_lots"]})\n'
+        f'🆕 Новых внутренних ID: {report["assigned"]}\n'
+        f'🎯 Лотов с уникальными тегами: {report["targets"]}\n'
+        f'🔍 Проверено на FunPay: {report["checked"]}\n'
+        f'✅ Тег уже правильный: {report["already_correct"]}\n'
+        f'✏️ Обновлено описаний: {report["updated"]}\n'
+        f'📋 Проверено ранее (кэш): {report["skipped_cached"]}\n'
+        f'❌ Ошибок: {report["errors"]}\n\n'
+        'ℹ️ Товары API, локальные базы и количество выдачи не изменялись.'
+    )
+
+
+def _tag_sync_once(stop_event=None, generation=None, *, manual: bool = False) -> Dict[str, int]:
+    global _tag_sync_verify_requested
+    report = {
+        'bindings': 0, 'duplicate_groups': 0, 'duplicate_lots': 0,
+        'assigned': 0, 'targets': 0, 'checked': 0, 'updated': 0,
+        'already_correct': 0, 'errors': 0, 'skipped_cached': 0,
+        'busy': 0, 'interrupted': 0,
+    }
+    if not _tag_sync_guard.acquire(blocking=False):
+        report['busy'] = 1
+        return report
+    with _tag_sync_status_lock:
+        force_verify = bool(_tag_sync_verify_requested or manual)
+        _tag_sync_verify_requested = False
+        _tag_sync_status.update(running=True, checked=0, targets=0, updated=0,
+                                already_correct=0, errors=0)
+    try:
+        with _bindings_lock:
+            report['bindings'] = len(_bindings)
+            groups: Dict[int, List[str]] = {}
+            for lid, b in _bindings.items():
+                try:
+                    pid = int(b.get('product_id') or 0)
+                except (TypeError, ValueError):
+                    continue
+                if pid > 0:
+                    groups.setdefault(pid, []).append(str(lid))
+            repeated = {pid: lids for pid, lids in groups.items() if len(lids) > 1}
+            report['duplicate_groups'] = len(repeated)
+            report['duplicate_lots'] = sum(len(lids) for lids in repeated.values())
+            changes = _assign_unique_funpay_tags_locked()
+            report['assigned'] = len(changes)
+            if changes:
+                save_json(BINDINGS_FILE, _bindings)
+            targets = [(str(lid), int(b.get('product_id') or 0), _binding_tag_id(b))
+                       for lid, b in _bindings.items()
+                       if int(b.get('product_id') or 0) > 0
+                       and _binding_tag_id(b) != int(b.get('product_id') or 0)]
+            report['targets'] = len(targets)
+        with _tag_sync_status_lock:
+            _tag_sync_status['targets'] = len(targets)
+        valid_keys = {lid for lid, _, _ in targets}
+        for old in list(_tag_synced):
+            if old not in valid_keys:
+                _tag_synced.pop(old, None)
+        for lid, pid, tagid in targets:
+            if (stop_event and stop_event.is_set()) or (generation is not None and generation != _runtime_generation):
+                report['interrupted'] = 1
+                break
+            if not force_verify and _tag_synced.get(lid) == (pid, tagid):
+                report['skipped_cached'] += 1
+                continue
+            report['checked'] += 1
+            _, updated, err = _sync_lot(lid, pid)
+            if err:
+                report['errors'] += 1
+                _log_event('funpay_tag_sync_error', level=logging.WARNING,
+                           lot_id=lid, tag_id=tagid, error=str(err)[:200])
+            else:
+                _tag_synced[lid] = (pid, tagid)
+                if updated:
+                    report['updated'] += 1
+                else:
+                    report['already_correct'] += 1
+                _log_event('funpay_tag_synced', lot_id=lid, tag_id=tagid,
+                           product_id=pid, updated=bool(updated))
+            with _tag_sync_status_lock:
+                _tag_sync_status.update(checked=report['checked'], updated=report['updated'],
+                                        already_correct=report['already_correct'],
+                                        errors=report['errors'])
+        _log_event('funpay_tag_sync_summary', **report)
+    except Exception as e:
+        logger.exception(f'{LP} funpay tag sync failed')
+        report['fatal'] = str(e)[:250]
+        report['errors'] += 1
+    finally:
+
+
+        with _tag_sync_status_lock:
+            _tag_sync_status['running'] = False
+            _tag_sync_status['last_report'] = dict(report)
+            watchers = list(_tag_sync_watchers)
+            _tag_sync_watchers.clear()
+            _tag_sync_guard.release()
+        for chat_id in watchers:
+            _tg_send(chat_id, _tag_sync_report_text(report))
+    return report
+
+
+def _tag_sync_request(chat_id) -> Tuple[bool, Dict[str, int]]:
+
+    global _tag_sync_verify_requested
+    with _tag_sync_status_lock:
+        running = bool(_tag_sync_status['running'] or _tag_sync_guard.locked())
+        progress = dict(_tag_sync_status)
+        _tag_sync_watchers.add(chat_id)
+        if not running:
+            _tag_sync_verify_requested = True
+            _tag_sync_wake.set()
+        return running, progress
+
+
+def _tag_sync_loop(stop_event=None, generation=None) -> None:
+    event = stop_event or _stop_event
+    while not event.is_set() and (generation is None or generation == _runtime_generation):
+        _tag_sync_wake.clear()
+        try:
+            _tag_sync_once(event, generation)
+        except Exception:
+            logger.exception(f'{LP} funpay tag synchronization failed')
+        _tag_sync_wake.wait(90)
+
+
 def start_background_loops(stop_event: Optional[threading.Event]=None, generation: Optional[int]=None) -> None:
     event = stop_event or _stop_event
     gen = _runtime_generation if generation is None else generation
     threading.Thread(target=_balance_loop, args=(event, gen), daemon=True, name=f'd4shop-balance-{gen}').start()
     threading.Thread(target=_stock_loop, args=(event, gen), daemon=True, name=f'd4shop-stock-{gen}').start()
+    threading.Thread(target=_tag_sync_loop, args=(event, gen), daemon=True, name=f'd4shop-tags-{gen}').start()
 def _plugin_home(chat_id, message_id=None) -> None:
     text = f'🧩 <b>Плагин:</b> {NAME}\n📦 <b>Версия:</b> {VERSION}\n👥 <b>Авторы:</b> <a href="{ORIGINAL_AUTHOR_URL}">@dmitry_mak09</a>, <a href="{CREATOR_URL}">@tinechelovec</a>\n\nВыберите раздел ниже.'
     kb = _make_kb([[('⚙️ Настройки', 'd4s_main'), ('ℹ️ Информация', 'd4s_info')], [('⬆️ Обновить плагин', 'd4s_update'), ('🗑 Удалить', 'd4s_delete_ask')], [('🔙 К списку плагинов', CB_PLUGINS_LIST_OPEN)]])
@@ -3838,6 +4597,8 @@ def _wait_target(st: Dict[str, Any]) -> Tuple[str, str]:
         return '🔙 Назад', 'd4s_safety'
     if action == 'edit_buyer_message':
         return '🔙 Назад', 'd4s_messages'
+    if action == 'edit_lot_buyer_message' and st.get('lot_id'):
+        return '🔙 Назад', f"d4s_lot_messages:{st['lot_id']}"
     if action in ('set_fpbuf', 'set_fpsync', 'lot_manual_id', 'lot_manual_type'):
         return '🔙 Назад', 'd4s_lot_set'
     if action in ('wholesale_command', 'wholesale_ttl'):
@@ -3848,6 +4609,8 @@ def _wait_target(st: Dict[str, Any]) -> Tuple[str, str]:
         return '🔙 Назад', f"d4s_lot_pick:{st['lot_id']}"
     if action in ('db_create_name', 'db_create_product'):
         return '❌ Отмена', 'd4s_databases'
+    if action == 'order_recover_id':
+        return '🔙 Назад', 'd4s_maintenance'
     if action in ('db_rename', 'db_replenish_qty', 'db_import_text', 'db_import_file') and st.get('database_id'):
         return '🔙 Назад', f"d4s_db:{st['database_id']}"
     if action == 'config_import':
@@ -3883,6 +4646,8 @@ def _show_wait_target(chat_id, message_id, target: str) -> None:
         _menu_lot_settings(chat_id, message_id)
     elif target == 'd4s_wholesale':
         _menu_wholesale(chat_id, message_id)
+    elif target.startswith('d4s_lot_messages:'):
+        _menu_lot_buyer_messages(chat_id, message_id, target.split(':', 1)[1])
     elif target.startswith('d4s_lot_wholesale:'):
         _menu_lot_wholesale(chat_id, message_id, target.split(':', 1)[1])
     elif target.startswith('d4s_lot_pick:'):
@@ -3974,7 +4739,7 @@ def _menu_plugin_settings(chat_id, message_id=None) -> None:
         database_count = len(meta['databases'])
     except Exception:
         database_count = 0
-    text = f'⚙️ <b>Настройки плагина</b>\n\n• Состояние: <b>{"🟢 включён" if cfg_get("plugin_enabled") else "🔴 выключен"}</b>\n• Автовозврат: <b>{_onoff("auto_refund_enabled")}</b>\n• Автодеактивация: <b>{_onoff("auto_lots_by_stock")}</b>\n• Автовключение после пополнения API: <b>{_onoff("auto_reenable_api_lots")}</b>\n• Команда !mail покупателям: <b>{_onoff("buyer_mail_command_enabled")}</b>\n• Опт: <b>{_onoff("wholesale_enabled")}</b>\n• Уведомления: <b>{notifications}</b>\n• Баз аккаунтов: <b>{database_count}</b>\n\nВыберите категорию:'
+    text = f'⚙️ <b>Настройки плагина</b>\n\n• Состояние: <b>{"🟢 включён" if cfg_get("plugin_enabled") else "🔴 выключен"}</b>\n• Автовозврат: <b>{_onoff("auto_refund_enabled")}</b>\n• Автодеактивация: <b>{_onoff("auto_lots_by_stock")}</b>\n• Автовключение после пополнения API: <b>{_onoff("auto_reenable_api_lots")}</b>\n• Команда !mail покупателям: <b>{_onoff("buyer_mail_command_enabled")}</b>\n• Команда !сток покупателям: <b>{_onoff("buyer_stock_command_enabled")}</b>\n• Опт: <b>{_onoff("wholesale_enabled")}</b>\n• Уведомления: <b>{notifications}</b>\n• Баз аккаунтов: <b>{database_count}</b>\n\nВыберите категорию:'
     kb = _make_kb([[('🧩 Состояние плагина', 'd4s_plugin_state')], [('📦 Заказы', 'd4s_order_set')], [('📦 Опт', 'd4s_wholesale')], [('🔔 Уведомления', 'd4s_notifications')], [('🛡 Безопасность', 'd4s_safety')], [('🗃 Базы аккаунтов', 'd4s_databases')], [('🧰 Обслуживание', 'd4s_maintenance')], [('🔙 Назад', 'd4s_main')]])
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_plugin_state(chat_id, message_id=None) -> None:
@@ -3983,8 +4748,8 @@ def _menu_plugin_state(chat_id, message_id=None) -> None:
     kb = _make_kb([[(f'🧩 Плагин: {"ВКЛ" if enabled else "ВЫКЛ"}', 'd4s_ptgl:plugin_enabled')], [('🔙 Назад', 'd4s_plugin_set')]])
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_order_settings(chat_id, message_id=None) -> None:
-    text = f'📦 <b>Настройки заказов</b>\n\n↩️ Автовозврат: <b>{_onoff("auto_refund_enabled")}</b>\n🔌 Автодеактивация лотов при отсутствии товара: <b>{_onoff("auto_lots_by_stock")}</b>\n🔄 Автовключение API-лотов после пополнения: <b>{_onoff("auto_reenable_api_lots")}</b>\n📬 Команда <code>!mail_почта</code> покупателям: <b>{_onoff("buyer_mail_command_enabled")}</b>\n\n'
-    kb = _make_kb([[(f'↩️ Авто-возврат: {_onoff("auto_refund_enabled")}', 'd4s_otgl:auto_refund_enabled')], [(f'🔌 Автодеактивация: {_onoff("auto_lots_by_stock")}', 'd4s_otgl:auto_lots_by_stock')], [(f'🔄 Включать после пополнения: {_onoff("auto_reenable_api_lots")}', 'd4s_otgl:auto_reenable_api_lots')], [(f'📬 !mail покупателям: {_onoff("buyer_mail_command_enabled")}', 'd4s_otgl:buyer_mail_command_enabled')], [(f'🧾 Разделять данные аккаунта: {_onoff("format_account_data")}', 'd4s_otgl:format_account_data')], [('💬 Сообщения покупателю', 'd4s_messages')], [('🔙 Назад', 'd4s_plugin_set')]])
+    text = f'📦 <b>Настройки заказов</b>\n\n↩️ Автовозврат: <b>{_onoff("auto_refund_enabled")}</b>\n🔌 Автодеактивация лотов при отсутствии товара: <b>{_onoff("auto_lots_by_stock")}</b>\n🔄 Автовключение API-лотов после пополнения: <b>{_onoff("auto_reenable_api_lots")}</b>\n📬 Команда <code>!mail_почта</code> покупателям: <b>{_onoff("buyer_mail_command_enabled")}</b>\n📦 Команда <code>!сток_1000</code> покупателям: <b>{_onoff("buyer_stock_command_enabled")}</b>\n\n'
+    kb = _make_kb([[(f'↩️ Авто-возврат: {_onoff("auto_refund_enabled")}', 'd4s_otgl:auto_refund_enabled')], [(f'🔌 Автодеактивация: {_onoff("auto_lots_by_stock")}', 'd4s_otgl:auto_lots_by_stock')], [(f'🔄 Включать после пополнения: {_onoff("auto_reenable_api_lots")}', 'd4s_otgl:auto_reenable_api_lots')], [(f'📬 !mail покупателям: {_onoff("buyer_mail_command_enabled")}', 'd4s_otgl:buyer_mail_command_enabled')], [(f'📦 !сток покупателям: {_onoff("buyer_stock_command_enabled")}', 'd4s_otgl:buyer_stock_command_enabled')], [(f'🧾 Разделять данные аккаунта: {_onoff("format_account_data")}', 'd4s_otgl:format_account_data')], [('💬 Сообщения покупателю', 'd4s_messages')], [('🔙 Назад', 'd4s_plugin_set')]])
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_notifications(chat_id, message_id=None) -> None:
     text = f'🔔 <b>Уведомления</b>\n\nВсе уведомления: <b>{_onoff("notifications_enabled")}</b>\nПорог низкого баланса: <b>{float(cfg_get("low_balance_threshold_rub") or 0):.0f} ₽</b>\nПроверка баланса: <b>раз в {int(cfg_get("balance_check_interval_min") or 10)} мин.</b>\n\nКаждый тип можно включить или выключить отдельно.'
@@ -3996,16 +4761,148 @@ def _menu_safety(chat_id, message_id=None) -> None:
     kb = _make_kb([[(f'🛡 Защита от убытка: {_onoff("loss_protection")}', 'd4s_stgl:loss_protection')], [('📉 Минимальная маржа', 'd4s_set_margin')], [('🔙 Назад', 'd4s_plugin_set')]])
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_buyer_messages(chat_id, message_id=None) -> None:
-    text = '💬 <b>Сообщения покупателю</b>\n\nВыберите сообщение для редактирования. Доступные переменные: <code>{order_id}</code>, <code>{order_url}</code>, <code>{product_title}</code>, <code>{qty}</code>, <code>{reason}</code>.'
+    text = '💬 <b>Общие сообщения покупателю</b>\n\nЭти шаблоны используются для всех лотов, если у конкретного лота не задан собственный текст. Доступные переменные: <code>{order_id}</code>, <code>{order_url}</code>, <code>{product_title}</code>, <code>{qty}</code>, <code>{reason}</code>, <code>{lot_id}</code>.'
     rows = [[(f'✏️ {label}', f'd4s_msg_edit:{key}')] for key, label in BUYER_MESSAGE_LABELS.items()]
-    rows.extend([[('♻️ Сбросить все сообщения', 'd4s_messages_reset')], [('🔙 Назад', 'd4s_order_set')]])
+    rows.extend([[('♻️ Сбросить все общие сообщения', 'd4s_messages_reset')], [('🔙 Назад', 'd4s_order_set')]])
     kb = _make_kb(rows)
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
+
+def _menu_lot_buyer_messages(chat_id, message_id, lot_id: str) -> None:
+    lot = next((x for x in _cached_funpay_lots() if str(x.get('lot_id')) == str(lot_id)), None)
+    title = str(lot.get('title') or f'LOT {lot_id}') if lot else f'LOT {lot_id}'
+    overrides = _lot_buyer_message_overrides(lot_id)
+    text = (
+        f'💬 <b>Сообщения лота</b>\n'
+        f'🏷 {html.escape(title)}\n'
+        f'LOT ID: <code>{html.escape(str(lot_id))}</code>\n\n'
+        '🟢 Индивидуальный текст — используется только в этом лоте.\n'
+        '🌐 Общий шаблон — используется общий текст из настроек.\n'
+        'Если индивидуальный текст очистить, снова будет применяться общий.'
+    )
+    rows = []
+    for key, label in BUYER_MESSAGE_LABELS.items():
+        custom = key in overrides
+        row = [(f'✏️ {label} {"🟢 свой" if custom else "🌐 общий"}', f'd4s_lot_msg_edit:{lot_id}:{key}')]
+        if custom:
+            row.append(('↩️ Общий', f'd4s_lot_msg_clear:{lot_id}:{key}'))
+        rows.append(row)
+    rows.extend([
+        [('♻️ Сбросить все сообщения этого лота', f'd4s_lot_msg_reset:{lot_id}')],
+        [('🔙 К настройкам лота', f'd4s_lot_pick:{lot_id}')],
+    ])
+    kb = _make_kb(rows)
+    _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
+def _recover_order_preview(oid: str, selected_lot_id: Optional[str]=None) -> Tuple[Any, str, Dict[str, Any]]:
+    if cardinal is None or getattr(cardinal, 'account', None) is None:
+        raise ValueError('FunPayCardinal не подключён')
+    with _orders_lock:
+        if oid in _processed or oid in _pending or oid in _seen:
+            raise ValueError('Заказ уже выдан или находится в обработке')
+    full = cardinal.account.get_order(oid)
+    if str(_object_value(full, 'id') or '') != oid:
+        raise ValueError('FunPay вернул другой ID заказа')
+    status = _order_status_name(full)
+    if status != 'PAID':
+        raise ValueError(f'Заказ не в статусе PAID ({status or "статус неизвестен"})')
+    if selected_lot_id:
+        key = str(selected_lot_id)
+        permitted = _manual_order_candidate_ids(full)
+        if key not in permitted:
+            raise ValueError('Лот не принадлежит товару этого заказа или привязка выключена')
+        actual_lot_ids = [lid for _, lid in _direct_lot_id_candidates(full, 'order')]
+        if actual_lot_ids and key not in actual_lot_ids:
+            raise ValueError('ID лота противоречит данным FunPay')
+        binding = _configured_bindings().get(key)
+    else:
+        key, binding = _find_binding(full, SimpleNamespace(order=full))
+    if not key or not binding:
+        raise ValueError('Не определена однозначная привязка лота; выберите его вручную')
+    if not binding.get('enabled', True):
+        raise ValueError('Выбранная привязка лота отключена')
+    if not _object_value(full, 'chat_id') and not _object_value(full, 'buyer_username'):
+        raise ValueError('FunPay не вернул чат или имя покупателя')
+    return full, key, binding
+
+
+def _show_recovery_preview(chat_id: int, full: Any, key: str, binding: Dict[str, Any]) -> None:
+    oid = str(_object_value(full, 'id') or '')
+    buyer = html.escape(str(_object_value(full, 'buyer_username') or 'неизвестен'))
+    title = html.escape(str(binding.get('product_title') or f'Товар {binding.get("product_id", 0)}'))
+    fp_title = html.escape(str(_object_value(full, 'title') or _object_value(full, 'short_description') or 'Название не найдено')[:180])
+    try:
+        amount = max(1, int(_object_value(full, 'amount') or 1))
+    except (ValueError, TypeError):
+        amount = 1
+    quantity = _binding_qty_per_unit(binding) * amount
+    source = 'база' if binding.get('delivery_mode') == 'database' else 'API'
+    text = (f'🔎 <b>Заказ #{oid} оплачен</b>\n'
+            f'👤 Покупатель: {buyer}\n'
+            f'🏷 На FunPay: {fp_title}\n'
+            f'📦 Выдаётся: {title} ×{quantity}\n'
+            f'🔗 Лот: <code>{key}</code>\n🚚 Источник: {source}\n\n'
+            '⚠️ Перед подтверждением сверьте лот, количество и то, что товар ещё не выдавался. '
+            'Подтверждение запустит реальную закупку/отправку товара.')
+    _tg_send(chat_id, text, _make_kb([
+        [('✅ Подтвердить выдачу', f'd4s_order_recover_confirm:{oid}:{key}')],
+        [('↩️ Сменить лот', f'd4s_order_manual_pick:{oid}')],
+        [('❌ Отмена', 'd4s_maintenance')]]))
+
+
+_description_cleanup_lock = threading.Lock()
+
+
+def _remove_lot_marker_lines(description: str) -> str:
+    original = str(description or '')
+    cleaned = re.sub(r'(?m)^[ \t]*d4lot:[0-9]+[ \t]*(?:\r?\n|$)', '', original, flags=re.IGNORECASE)
+    if cleaned == original:
+        return original
+    return cleaned.rstrip()
+
+
+def _cleanup_extra_lot_markers(chat_id: Optional[int]=None) -> None:
+    if not _description_cleanup_lock.acquire(blocking=False):
+        if chat_id:
+            _tg_send(chat_id, 'Удаление добавленных меток уже выполняется.')
+        return
+    try:
+        with _bindings_lock:
+            lot_ids = list(_bindings.keys())
+        updated = []
+        failures = []
+        for lid in lot_ids:
+            if _stop_event.is_set():
+                failures.append((lid, 'Плагин остановлен'))
+                break
+            try:
+                fields = _get_lot_fields_safe(lid)
+                changed = False
+                for attr in ('description_ru', 'description_en'):
+                    before = getattr(fields, attr, '') or ''
+                    after = _remove_lot_marker_lines(before)
+                    if before != after:
+                        setattr(fields, attr, after)
+                        changed = True
+                if changed:
+                    _save_lot_fields_safe(fields)
+                    updated.append(lid)
+                    _log_event('extra_lot_marker_removed', lot_id=lid)
+            except Exception as e:
+                failures.append((lid, str(e)))
+                _log_event('extra_lot_marker_cleanup_error', level=logging.WARNING, lot_id=lid, error=str(e)[:180])
+        if chat_id:
+            message = f'✅ Удаление d4lot завершено. Исправлено лотов: {len(updated)}. Ошибок: {len(failures)}.'
+            if failures:
+                message += '\n' + '\n'.join(f'• {lid}: {html.escape(err[:110])}' for lid, err in failures[:8])
+            _tg_send(chat_id, message)
+    finally:
+        _description_cleanup_lock.release()
+
+
 def _menu_maintenance(chat_id, message_id=None) -> None:
     log_size = Path(LOG_FILE).stat().st_size if Path(LOG_FILE).exists() else 0
     backups = len(list(Path(BACKUPS_DIR).glob('*.zip')))
     text = f'🧰 <b>Обслуживание</b>\n\n📄 Лог: <code>{log_size} байт</code>\n💾 Резервных копий: <code>{backups}</code>\n📂 Данные: <code>storage/plugins/dim4n4ik_shop</code>\n\nЗдесь можно проверить логи и сделать резервную копию/восстановление конфигурации.'
-    kb = _make_kb([[('📄 Логи', 'd4s_logs')], [('💾 Конфиг и резервные копии', 'd4s_config')], [('🔙 Назад', 'd4s_plugin_set')]])
+    kb = _make_kb([[('🔁 Проверить оплаченный заказ по ID', 'd4s_order_recover')], [('🏷 Обновить уникальные теги d4s', 'd4s_lot_tags_sync')], [('🧹 Убрать добавленные метки d4lot', 'd4s_lot_tag_cleanup_ask')], [('📄 Логи', 'd4s_logs')], [('💾 Конфиг и резервные копии', 'd4s_config')], [('🔙 Назад', 'd4s_plugin_set')]])
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_logs(chat_id, message_id=None) -> None:
     try:
@@ -4081,7 +4978,14 @@ def _menu_database_detail(chat_id, message_id, database_id: str) -> None:
     rows = [[('👁 Просмотреть аккаунты', f'd4s_db_view:{database_id}:available:0')]]
     if not mail and _database_source_type(db) != 'tiktok':
         rows.append([('🛒 Купить через dim4n4ik.shop', f'd4s_db_replenish:{database_id}')])
-    rows.extend([[('📝 Добавить текстом', f'd4s_db_import_text:{database_id}'), ('📎 Загрузить файлом', f'd4s_db_import_file:{database_id}')], [('✏️ Переименовать', f'd4s_db_rename:{database_id}')], [('🧹 Очистить данные базы', f'd4s_db_clear_ask:{database_id}')], [('🗑 Удалить базу', f'd4s_db_delete_ask:{database_id}')], [('🔙 К базам', 'd4s_databases')]])
+    rows.extend([
+        [('📝 Добавить текстом', f'd4s_db_import_text:{database_id}'), ('📎 Загрузить файлом', f'd4s_db_import_file:{database_id}')],
+        [('✏️ Переименовать', f'd4s_db_rename:{database_id}')],
+        [('🧹 Очистить аккаунты', f'd4s_db_accounts_clear_ask:{database_id}')],
+        [('🧾 Очистить всю историю базы', f'd4s_db_clear_ask:{database_id}')],
+        [('🗑 Удалить базу', f'd4s_db_delete_ask:{database_id}')],
+        [('🔙 К базам', 'd4s_databases')]
+    ])
     kb = _make_kb(rows)
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_database_items(chat_id, message_id, database_id: str, section: str='available', page: int=0) -> None:
@@ -4098,23 +5002,48 @@ def _menu_database_items(chat_id, message_id, database_id: str, section: str='av
     else:
         section = 'available'
         rows_data = [(str(value), '') for value in inv.get('available', [])]
-    shown = rows_data[:10]
+
+    per_page = 10
+    pages = max(1, (len(rows_data) + per_page - 1) // per_page)
+    try:
+        page = max(0, min(int(page), pages - 1))
+    except Exception:
+        page = 0
+    start_index = page * per_page
+    shown = rows_data[start_index:start_index + per_page]
     label = 'Доступные' if section == 'available' else 'В резерве'
-    lines = [f"👁 <b>{db['name']}</b>", f"{label}: <b>{len(rows_data)}</b>", f'Показаны первые: <b>{len(shown)}</b> из <b>{len(rows_data)}</b>', '']
+    first_number = start_index + 1 if shown else 0
+    last_number = start_index + len(shown)
+    lines = [
+        f"👁 <b>{db['name']}</b>",
+        f"{label}: <b>{len(rows_data)}</b>",
+        f'Показаны: <b>{first_number}–{last_number}</b> из <b>{len(rows_data)}</b>',
+        ''
+    ]
     if shown:
-        for idx, (value, order_id) in enumerate(shown, start=1):
-            safe = value.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-            suffix = f' · заказ <code>{order_id}</code>' if order_id else ''
+        for idx, (value, order_id) in enumerate(shown, start=start_index + 1):
+            safe = html.escape(str(value))
+            suffix = f' · заказ <code>{html.escape(str(order_id))}</code>' if order_id else ''
             lines.append(f'<b>{idx}.</b> <code>{safe}</code>{suffix}')
     else:
         lines.append('Записей нет.')
+
     rows = [[('✅ Доступные', f'd4s_db_view:{database_id}:available:0'), ('⏳ Резерв', f'd4s_db_view:{database_id}:reserved:0')]]
     if section == 'available' and rows_data:
         rows.append([('📥 Скачать доступные .txt', f'd4s_db_export:{database_id}')])
+
+    navigation = []
+    if page > 0:
+        navigation.append(('⬅️ Назад', f'd4s_db_view:{database_id}:{section}:{page - 1}'))
+    if page < pages - 1:
+        navigation.append(('Вперёд ➡️', f'd4s_db_view:{database_id}:{section}:{page + 1}'))
+    if navigation:
+        rows.append(navigation)
     rows.append([('🔙 К базе', f'd4s_db:{database_id}')])
     kb = _make_kb(rows)
     text = '\n'.join(lines)
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
+
 def _send_database_export(chat_id, database_id: str) -> bool:
     db = _database_by_id(database_id)
     if not db:
@@ -4442,6 +5371,7 @@ def _menu_lot_detail(chat_id, message_id, lot_id: str) -> None:
         rows.append([('🔢 Количество за покупку', f'd4s_lot_qty:{lot_id}')])
         if not binding.get('wholesale_temp'):
             rows.append([('📦 Опт', f'd4s_lot_wholesale:{lot_id}')])
+    rows.append([('💬 Сообщения покупателю', f'd4s_lot_messages:{lot_id}')])
     rows.extend([[('🗑 Удалить лот', f'd4s_lot_delete_menu:{lot_id}')], [('🔙 К лотам', 'd4s_lot_set')]])
     _tg_edit(chat_id, message_id, '\n'.join(lines), _make_kb(rows)) if message_id else _tg_send(chat_id, '\n'.join(lines), _make_kb(rows))
 def _menu_wholesale(chat_id, message_id=None) -> None:
@@ -4546,6 +5476,8 @@ def _prepare_account_lot(lot_id: str, source_type: str='steam') -> Dict[str, Any
             'fp_stock_target': 0,
             'fp_auto': False
         }
+        if old.get('funpay_tag_id'):
+            binding['funpay_tag_id'] = old['funpay_tag_id']
         _bindings[lot_id] = _normalize_binding(binding)
         _save_bindings()
     _disable_fp_autodelivery(lot_id)
@@ -4560,6 +5492,8 @@ def _configure_mail_lot(lot_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         if int(target or 0) <= 0:
             target = _fp_buffer()
         binding = {'product_id': 0, 'product_title': MAIL_PRODUCT_TITLE, 'lot_name': str(lot.get('title') or old.get('lot_name') or f'LOT {lot_id}'), 'group': old.get('group') or '', 'enabled': old.get('enabled', True), 'delivery_mode': 'database', 'database_id': str(db['id']), 'source_type': 'mail', 'api_provider': 'mail', 'qty_per_unit': old.get('qty_per_unit', 1), 'qty': old.get('qty_per_unit', 1), 'fp_stock_target': 0, 'fp_auto': False}
+        if old.get('funpay_tag_id'):
+            binding['funpay_tag_id'] = old['funpay_tag_id']
         _bindings[lot_id] = _normalize_binding(binding)
         _save_bindings()
     _disable_fp_autodelivery(lot_id)
@@ -4570,6 +5504,8 @@ def _prepare_mail_lot(lot_id: str) -> Dict[str, Any]:
     with _bindings_lock:
         old = _normalize_binding(_bindings.get(lot_id) or {})
         binding = {'product_id': int(old.get('product_id') or 0), 'product_title': str(old.get('product_title') or MAIL_PRODUCT_TITLE), 'lot_name': str(lot.get('title') or old.get('lot_name') or f'LOT {lot_id}'), 'group': old.get('group') or '', 'enabled': old.get('enabled', True), 'delivery_mode': str(old.get('delivery_mode') or 'api'), 'database_id': str(old.get('database_id') or ''), 'source_type': 'mail', 'api_provider': 'mail', 'qty_per_unit': old.get('qty_per_unit', 1), 'qty': old.get('qty_per_unit', 1), 'fp_stock_target': 0, 'fp_auto': False}
+        if old.get('funpay_tag_id'):
+            binding['funpay_tag_id'] = old['funpay_tag_id']
         _bindings[lot_id] = _normalize_binding(binding)
         _save_bindings()
     _disable_fp_autodelivery(lot_id)
@@ -4679,6 +5615,8 @@ def _configure_lot_api(lot_id: str, product_id: int, provider: str='steam') -> D
         old = _normalize_binding(_bindings.get(str(lot_id)) or {})
         lot = next((x for x in _cached_funpay_lots() if str(x.get('lot_id')) == str(lot_id)), {})
         binding = {'product_id': int(product_id), 'product_title': str(item.get('title') or f'товар {product_id}'), 'lot_name': str(lot.get('title') or old.get('lot_name') or f'LOT {lot_id}'), 'group': old.get('group') or '', 'enabled': old.get('enabled', True), 'delivery_mode': 'api', 'database_id': '', 'source_type': 'mail' if provider == 'mail' else old.get('source_type', ''), 'api_provider': provider, 'qty_per_unit': old.get('qty_per_unit', 1), 'qty': old.get('qty_per_unit', 1), 'fp_stock_target': 0, 'fp_auto': False}
+        if old.get('funpay_tag_id'):
+            binding['funpay_tag_id'] = old['funpay_tag_id']
         _bindings[str(lot_id)] = _normalize_binding(binding)
         _save_bindings()
     _apply_lot_sync(str(lot_id), int(product_id))
@@ -4706,6 +5644,8 @@ def _configure_lot_database(lot_id: str, database_id: str) -> Dict[str, Any]:
         old = _normalize_binding(_bindings.get(str(lot_id)) or {})
         lot = next((x for x in _cached_funpay_lots() if str(x.get('lot_id')) == str(lot_id)), {})
         binding = {'product_id': int(db['product_id']), 'product_title': str(db['product_title']), 'lot_name': str(lot.get('title') or old.get('lot_name') or f'LOT {lot_id}'), 'group': old.get('group') or '', 'enabled': old.get('enabled', True), 'delivery_mode': 'database', 'database_id': str(database_id), 'source_type': old.get('source_type', ''), 'api_provider': old.get('api_provider', 'steam'), 'qty_per_unit': old.get('qty_per_unit', 1), 'qty': old.get('qty_per_unit', 1), 'fp_stock_target': 0, 'fp_auto': False}
+        if old.get('funpay_tag_id'):
+            binding['funpay_tag_id'] = old['funpay_tag_id']
         _bindings[str(lot_id)] = _normalize_binding(binding)
         _save_bindings()
     _apply_lot_sync(str(lot_id), int(db['product_id']))
@@ -5134,7 +6074,7 @@ def _menu_binding_detail(chat_id, message_id, lot_id: str) -> None:
         _menu_bindings(chat_id, message_id)
         return
     provider_label = 'Mail API' if _provider_name(str(b.get('api_provider') or 'steam')) == 'mail' else ('TikTok API' if _binding_is_tiktok(b) else ('Valorant / Riot API' if _binding_is_riot(b) else 'Steam API'))
-    text = f"🔗 <b>Привязка лота {lot_id}</b>\n\n📦 Товар: {b.get('product_title')} (id {b.get('product_id')})\n🌐 API: {provider_label if str(b.get('delivery_mode') or 'api') == 'api' else 'локальная база'}\n📁 Группа: {b.get('group') or NO_GROUP}\n🔢 Кол-во за 1 шт. заказа: {b.get('qty', 1)}\n🏷 Название лота: {b.get('lot_name') or '—'}\nСтатус: {('✅ включена' if b.get('enabled', True) else '⏸ выключена')} (тумблер также включает/выключает лот на FunPay)\n\n💡 Ссылка на лот: https://funpay.com/lots/offer?id={lot_id}\n💡 Для лотов-клонов добавьте в описание лота тег <code>d4s:{b.get('product_id')}</code>"
+    text = f"🔗 <b>Привязка лота {lot_id}</b>\n\n📦 Товар: {b.get('product_title')} (id {b.get('product_id')})\n🏷 Тег FunPay: d4s:{_binding_tag_id(b)}\n🌐 API: {provider_label if str(b.get('delivery_mode') or 'api') == 'api' else 'локальная база'}\n📁 Группа: {b.get('group') or NO_GROUP}\n🔢 Кол-во за 1 шт. заказа: {b.get('qty', 1)}\n🏷 Название лота: {b.get('lot_name') or '—'}\nСтатус: {('✅ включена' if b.get('enabled', True) else '⏸ выключена')} (тумблер также включает/выключает лот на FunPay)\n\n💡 Ссылка на лот: https://funpay.com/lots/offer?id={lot_id}\n💡 При исправном получении продаж плагин определяет лот по ID FunPay. Повторяющимся d4s-тегам автоматически назначаются уникальные номера от 1000"
     kb = _make_kb([[('⏸ Выключить' if b.get('enabled', True) else '▶️ Включить', f'd4s_bind_tgl:{lot_id}'), ('🔢 Кол-во', f'd4s_bind_qty:{lot_id}')], [('📁 Группа', f'd4s_bind_grp:{lot_id}'), ('🔄 Синхр. лота', f'd4s_bind_sync:{lot_id}')], [('🏷 Название вручную', f'd4s_bind_name:{lot_id}'), ('🗑 Удалить', f'd4s_bind_del:{lot_id}')], [('🔙 К привязкам', 'd4s_bind_list')]])
     _tg_edit(chat_id, message_id, text, kb) if message_id else _tg_send(chat_id, text, kb)
 def _menu_add(chat_id, message_id=None) -> None:
@@ -5390,7 +6330,42 @@ def _cb_router(call) -> None:
         except Exception:
             return default
     arg = args_[0] if args_ else ''
-    if action == 'd4s_db_clear_ask':
+    if action == 'd4s_db_accounts_clear_ask':
+        ack()
+        db = _database_by_id(arg)
+        if not db:
+            _menu_databases(chat_id, message_id)
+            return
+        count = _database_stock(arg)
+        kb = _make_kb([
+            [('✅ Да, удалить все аккаунты', f'd4s_db_accounts_clear_yes:{arg}')],
+            [('❌ Отмена', f'd4s_db:{arg}')]
+        ])
+        text = (
+            f"⚠️ <b>Удалить все доступные аккаунты из базы «{html.escape(str(db['name']))}»?</b>\n\n"
+            f"Будет удалено сразу <b>{count}</b> аккаунтов.\n\n"
+            'История операций, статистика продаж, счётчики, название базы и привязки лотов сохранятся. '
+            'Аккаунты, необходимые незавершённым заказам, автоматически останутся в резерве; остальные будут удалены. '
+            'Если запаса не хватит на активный заказ, очистка отменится без изменений.'
+        )
+        _tg_edit(chat_id, message_id, text, kb)
+    elif action == 'd4s_db_accounts_clear_yes':
+        ack()
+        try:
+            result = _clear_database_accounts(arg)
+            protected = int(result.get('protected', 0) or 0)
+            protected_text = f" Заказы защищены резервом: <b>{protected}</b> шт." if protected else ''
+            reconciled = result.get('reconciled_orders') or []
+            reconciled_text = (
+                ' Закрытые старые заказы сняты с проверки: ' +
+                ', '.join(f"#{html.escape(str(oid))}" for oid in reconciled[:8]) + '.'
+            ) if reconciled else ''
+            _tg_send(chat_id, f"🧹 Удалено аккаунтов: <b>{result['removed']}</b>.{protected_text}{reconciled_text} История и статистика сохранены. Проверка остатков лотов поставлена в очередь.")
+            _menu_database_detail(chat_id, message_id, arg)
+        except Exception as e:
+            _tg_send(chat_id, str(e))
+            _menu_database_detail(chat_id, message_id, arg)
+    elif action == 'd4s_db_clear_ask':
         ack()
         kb = _make_kb([[('Да, очистить все данные', f'd4s_db_clear_yes:{arg}')], [('Отмена', f'd4s_db:{arg}')]])
         _tg_edit(chat_id, message_id, 'Удалить все аккаунты и историю выбранной базы? Название и привязки лотов сохранятся. При наличии резервов или незавершённых заказов очистка запрещена.', kb)
@@ -5481,6 +6456,96 @@ def _cb_router(call) -> None:
     elif action == 'd4s_maintenance':
         ack()
         _menu_maintenance(chat_id, message_id)
+    elif action == 'd4s_lot_tags_sync':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        running, progress = _tag_sync_request(chat_id)
+        if running:
+            ack('Проверка уже запущена')
+            _tg_send(chat_id,
+                     f'🔄 <b>Синхронизация уже выполняется</b>\n'
+                     f'Проверено лотов: {progress["checked"]} из {progress["targets"]}\n'
+                     f'Изменено: {progress["updated"]}, ошибок: {progress["errors"]}.\n\n'
+                     '✅ Итоговый отчёт придёт автоматически после завершения. '
+                     'Нажимать кнопку повторно не нужно.')
+        else:
+            ack('Проверяю теги')
+            _tg_send(chat_id, '🔍 Проверка уникальных тегов запущена. '
+                              'Итоговый отчёт придёт автоматически. '                              'Товары API и локальные базы не изменяются.')
+    elif action == 'd4s_lot_tag_cleanup_ask':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        ack()
+        _tg_send(chat_id,
+                 '🧹 Удалить только добавленные метки d4lot:ID из описаний привязанных лотов? '
+                 'Обычные описания и исходные d4s:ID останутся без изменений.',
+                 _make_kb([[('✅ Да, удалить d4lot', 'd4s_lot_tag_cleanup_yes')],
+                           [('❌ Отмена', 'd4s_maintenance')]]))
+    elif action == 'd4s_lot_tag_cleanup_yes':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        ack('Удаляю метки')
+        threading.Thread(target=_cleanup_extra_lot_markers, args=(chat_id,), daemon=True).start()
+    elif action == 'd4s_order_recover':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        ack()
+        _waiting[chat_id] = {'action': 'order_recover_id'}
+        _tg_send(chat_id, '🔎 Отправьте ID уже оплаченного заказа FunPay (например, <code>H2LVRA3E</code>).\n'
+                 'Сначала плагин проверит оплату и привязку, затем отдельно попросит подтвердить выдачу.\n'
+                 'Не запускайте повторно, если товар уже выдавался вручную.', _wait_kb(_waiting[chat_id]))
+    elif action == 'd4s_order_manual_pick':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        ack('Проверяю оплату')
+        try:
+            _manual_order_choice(chat_id, str(arg or '').upper())
+        except Exception as e:
+            _tg_send(chat_id, f'❌ Не удалось определить варианты заказа #{html.escape(str(arg))}: {html.escape(str(e)[:220])}')
+    elif action == 'd4s_order_manual_select':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        oid, lot_id = str(arg or '').upper(), str(args_[1]) if len(args_) > 1 else ''
+        if not re.fullmatch(r'[A-Z0-9]{6,24}', oid) or not re.fullmatch(r'\d{5,20}', lot_id):
+            ack('Некорректные данные')
+            return
+        try:
+            full, key, binding = _recover_order_preview(oid, lot_id)
+            ack('Проверьте перед выдачей')
+            _show_recovery_preview(chat_id, full, key, binding)
+        except Exception as e:
+            ack('Проверка не пройдена')
+            _tg_send(chat_id, f'❌ Заказ #{oid}: {html.escape(str(e)[:220])}')
+    elif action == 'd4s_order_recover_confirm':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            ack('Доступно только владельцу')
+            return
+        oid = str(arg or '').upper()
+        if not re.fullmatch(r'[A-Z0-9]{6,24}', oid):
+            ack('Некорректный ID')
+            return
+        with _orders_lock:
+            if oid in _pending or oid in _processed or oid in _seen:
+                ack('Заказ уже обрабатывается или выдан')
+                return
+        selected_lot_id = str(args_[1]) if len(args_) > 1 else None
+        try:
+            full, key, binding = _recover_order_preview(oid, selected_lot_id)
+        except Exception as e:
+            ack('Проверка не пройдена')
+            _tg_send(chat_id, f'❌ Не удалось запустить выдачу #{oid}: {html.escape(str(e)[:250])}')
+            return
+        ack('Запускаю обработку')
+        _log_event('manual_order_recovery', order_id=oid, lot_id=key)
+        _tg_send(chat_id, f'🔁 Заказ #{oid} передан в очередь выдачи (лот {key}). Проверяйте сообщения и логи.')
+        handle_new_order(cardinal, SimpleNamespace(order=full, lot_id=key, offer_id=_object_value(full, 'offer_id')))
+
     elif action == 'd4s_logs':
         ack()
         _menu_logs(chat_id, message_id)
@@ -5649,9 +6714,46 @@ def _cb_router(call) -> None:
         st = {'action': 'edit_buyer_message', 'key': arg}
         _waiting[chat_id] = st
         current = _buyer_messages().get(arg, '')
-        safe = current.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+        safe = html.escape(current)
         ack()
-        _tg_send(chat_id, f'✏️ <b>{BUYER_MESSAGE_LABELS[arg]}</b>\n\nТекущий текст:\n<code>{safe}</code>\n\nОтправьте новый текст сообщения.', _wait_kb(st))
+        _tg_send(chat_id, f'✏️ <b>{BUYER_MESSAGE_LABELS[arg]}</b>\n\nТекущий общий текст:\n<code>{safe}</code>\n\nОтправьте новый текст сообщения.', _wait_kb(st))
+    elif action == 'd4s_lot_messages':
+        ack()
+        _menu_lot_buyer_messages(chat_id, message_id, arg)
+    elif action == 'd4s_lot_msg_edit':
+        key = args_[1] if len(args_) > 1 else ''
+        if key not in BUYER_MESSAGE_LABELS:
+            ack('Неизвестный шаблон')
+            return
+        overrides = _lot_buyer_message_overrides(arg)
+        current = overrides.get(key) or _buyer_messages().get(key, '')
+        st = {'action': 'edit_lot_buyer_message', 'lot_id': arg, 'key': key}
+        _waiting[chat_id] = st
+        safe = html.escape(current)
+        source_label = 'индивидуальный текст' if key in overrides else 'общий шаблон (пока не задан индивидуальный)'
+        ack()
+        _tg_send(chat_id, f'✏️ <b>{BUYER_MESSAGE_LABELS[key]}</b> · LOT <code>{html.escape(arg)}</code>\n\nСейчас используется {source_label}:\n<code>{safe}</code>\n\nОтправьте новый текст только для этого лота.', _wait_kb(st))
+    elif action == 'd4s_lot_msg_clear':
+        key = args_[1] if len(args_) > 1 else ''
+        if key not in BUYER_MESSAGE_LABELS:
+            ack('Неизвестный шаблон')
+            return
+        all_messages = _normalize_lot_buyer_messages(cfg_get('lot_buyer_messages'))
+        overrides = dict(all_messages.get(arg, {}))
+        overrides.pop(key, None)
+        if overrides:
+            all_messages[arg] = overrides
+        else:
+            all_messages.pop(arg, None)
+        cfg_set('lot_buyer_messages', all_messages)
+        ack('Будет использоваться общий шаблон')
+        _menu_lot_buyer_messages(chat_id, message_id, arg)
+    elif action == 'd4s_lot_msg_reset':
+        all_messages = _normalize_lot_buyer_messages(cfg_get('lot_buyer_messages'))
+        all_messages.pop(arg, None)
+        cfg_set('lot_buyer_messages', all_messages)
+        ack('Индивидуальные сообщения сброшены')
+        _menu_lot_buyer_messages(chat_id, message_id, arg)
     elif action == 'd4s_wholesale':
         ack()
         _menu_wholesale(chat_id, message_id)
@@ -5951,7 +7053,7 @@ def _cb_router(call) -> None:
         ack()
         _menu_plugin_state(chat_id, message_id)
     elif action == 'd4s_otgl':
-        if arg in ('auto_refund_enabled', 'auto_lots_by_stock', 'auto_reenable_api_lots', 'buyer_mail_command_enabled', 'format_account_data'):
+        if arg in ('auto_refund_enabled', 'auto_lots_by_stock', 'auto_reenable_api_lots', 'buyer_mail_command_enabled', 'buyer_stock_command_enabled', 'format_account_data'):
             cfg_set(arg, not cfg_get(arg))
         ack()
         _menu_order_settings(chat_id, message_id)
@@ -6331,7 +7433,7 @@ def _cb_router(call) -> None:
             return
         ack()
         if _try_refund(arg):
-            _fp_send(od['chat_id'], _buyer_message('refund', order_id=arg, order_url=f'https://funpay.com/orders/{arg}/', product_title=od['product_title'], qty=od['qty'], reason=od.get('error', '')), od['buyer'])
+            _fp_send(od['chat_id'], _buyer_message('refund', lot_id=od.get('lot_key', ''), order_id=arg, order_url=f'https://funpay.com/orders/{arg}/', product_title=od['product_title'], qty=od['qty'], reason=od.get('error', '')), od['buyer'])
             _finish_order(arg, 'FAILED_REFUNDED')
             _tg_send(chat_id, f'↩️ Возврат по заказу #{arg} выполнен.')
         else:
@@ -6352,7 +7454,29 @@ def _text_handler(m) -> None:
         _cancel_wait(chat_id, st)
         return
     action = st.get('action')
-    if action == 'wholesale_command':
+    if action == 'order_recover_id':
+        if not admin_chat_id or str(chat_id) != str(admin_chat_id):
+            _waiting.pop(chat_id, None)
+            return
+        oid = text.strip().upper().lstrip('#')
+        if not re.fullmatch(r'[A-Z0-9]{6,24}', oid):
+            _tg_send(chat_id, '⚠️ Укажите ID заказа из 6–24 букв и цифр.', _wait_kb(st))
+            return
+        try:
+            full, key, binding = _recover_order_preview(oid)
+        except Exception as e:
+            if 'выберите его вручную' in str(e):
+                try:
+                    _manual_order_choice(chat_id, oid)
+                    _waiting.pop(chat_id, None)
+                except Exception as menu_error:
+                    _tg_send(chat_id, f'❌ Заказ #{oid}: {html.escape(str(menu_error)[:250])}', _wait_kb(st))
+            else:
+                _tg_send(chat_id, f'❌ Заказ #{oid}: {html.escape(str(e)[:250])}', _wait_kb(st))
+            return
+        _waiting.pop(chat_id, None)
+        _show_recovery_preview(chat_id, full, key, binding)
+    elif action == 'wholesale_command':
         value = text.strip()
         if not value or len(value) > 32 or any(ch.isspace() for ch in value):
             _tg_send(chat_id, '⚠️ Команда должна быть одним словом длиной до 32 символов, например <code>!опт</code>.', _wait_kb(st))
@@ -6639,7 +7763,7 @@ def _text_handler(m) -> None:
         if not text or len(text) > 3500:
             _tg_send(chat_id, '⚠️ Сообщение должно содержать от 1 до 3500 символов.', _wait_kb(st))
             return
-        sample = {'order_id': '123', 'order_url': 'https://funpay.com/orders/123/', 'product_title': 'Товар', 'qty': '1', 'reason': 'Причина'}
+        sample = {'order_id': '123', 'order_url': 'https://funpay.com/orders/123/', 'product_title': 'Товар', 'qty': '1', 'reason': 'Причина', 'lot_id': '123456'}
         try:
             text.format(**sample)
         except Exception as e:
@@ -6649,8 +7773,32 @@ def _text_handler(m) -> None:
         messages[key] = text
         cfg_set('buyer_messages', messages)
         _waiting.pop(chat_id, None)
-        _tg_send(chat_id, '✅ Сообщение сохранено.')
+        _tg_send(chat_id, '✅ Общее сообщение сохранено.')
         _menu_buyer_messages(chat_id)
+    elif action == 'edit_lot_buyer_message':
+        lot_id = str(st.get('lot_id') or '').strip()
+        key = str(st.get('key') or '')
+        if not lot_id or key not in BUYER_MESSAGE_LABELS:
+            _waiting.pop(chat_id, None)
+            _tg_send(chat_id, '⚠️ Не удалось определить лот или тип сообщения.')
+            return
+        if not text or len(text) > 3500:
+            _tg_send(chat_id, '⚠️ Сообщение должно содержать от 1 до 3500 символов.', _wait_kb(st))
+            return
+        sample = {'order_id': '123', 'order_url': 'https://funpay.com/orders/123/', 'product_title': 'Товар', 'qty': '1', 'reason': 'Причина', 'lot_id': lot_id}
+        try:
+            text.format(**sample)
+        except Exception as e:
+            _tg_send(chat_id, f'⚠️ Ошибка в переменных сообщения: {str(e)[:120]}', _wait_kb(st))
+            return
+        all_messages = _normalize_lot_buyer_messages(cfg_get('lot_buyer_messages'))
+        overrides = dict(all_messages.get(lot_id, {}))
+        overrides[key] = text
+        all_messages[lot_id] = overrides
+        cfg_set('lot_buyer_messages', all_messages)
+        _waiting.pop(chat_id, None)
+        _tg_send(chat_id, f'✅ Сообщение сохранено только для лота {lot_id}.')
+        _menu_lot_buyer_messages(chat_id, None, lot_id)
     elif action == 'set_margin':
         try:
             val = float(text.replace(',', '.'))
@@ -6971,6 +8119,7 @@ def d4s_pre_init(c, *args) -> None:
                 if str(raw_messages.get('goods_header') or '') == LEGACY_DEFAULT_GOODS_HEADER:
                     messages['goods_header'] = DEFAULT_BUYER_MESSAGES['goods_header']
             _config['buyer_messages'] = messages
+        _config['lot_buyer_messages'] = _normalize_lot_buyer_messages(_config.get('lot_buyer_messages'))
         if not str(_config.get('steam_api_key') or '').strip() and str(_config.get('api_key') or '').strip():
             _config['steam_api_key'] = str(_config.get('api_key') or '').strip()
         if not isinstance(_config.get('lot_cache'), list):
@@ -6979,7 +8128,11 @@ def d4s_pre_init(c, *args) -> None:
     with _bindings_lock:
         raw_bindings = load_json(BINDINGS_FILE, {})
         _bindings = _normalize_bindings(raw_bindings)
+        assigned = _assign_unique_funpay_tags_locked()
         save_json(BINDINGS_FILE, _bindings)
+        _tag_synced.clear()
+        if assigned:
+            _log_event('funpay_tag_initial_allocation', lot_ids=','.join(assigned))
     with _orders_lock:
         p = load_json(PENDING_FILE, {})
         _pending = p if isinstance(p, dict) else {}
@@ -7164,6 +8317,193 @@ def handle_new_order(cardinal_obj, event, *args):
 
 def handle_new_message(cardinal_obj, event, *args):
     _enqueue_event('message', cardinal_obj, event, args)
+
+def _is_terminal_funpay_order_status(status: str) -> bool:
+
+    value = str(status or '').strip().upper()
+    if not value:
+        return False
+    terminal_markers = (
+        'REFUND', 'RETURN', 'CANCEL', 'CLOSED', 'EXPIRED', 'REJECT',
+        'NOT_PAID', 'UNPAID', 'COMPLETED', 'FINISHED', 'ACCEPTED',
+        'ВОЗВРАТ', 'ОТМЕН', 'ЗАКРЫТ', 'НЕ ОПЛАЧ',
+    )
+    return any(marker in value for marker in terminal_markers)
+
+
+def _clear_database_accounts(database_id):
+
+    now = time.time()
+    stale_candidates = []
+    with _orders_lock:
+        for pending_key, od in list(_pending.items()):
+            if not isinstance(od, dict):
+                continue
+            if str(od.get('database_id') or '') != str(database_id):
+                continue
+            if str(od.get('delivery_mode') or '') != 'database':
+                continue
+            try:
+                created_at = float(od.get('created_at') or 0)
+            except Exception:
+                created_at = 0.0
+
+            if created_at > 0 and now - created_at > 172800:
+                order_key = str(od.get('order_id') or pending_key)
+                stale_candidates.append((str(pending_key), order_key, created_at, order_key in _processed))
+
+
+    terminal_stale = {}
+    for pending_key, order_key, created_at, already_processed in stale_candidates:
+        if already_processed:
+            terminal_stale[pending_key] = (order_key, created_at, 'already_processed')
+            continue
+        try:
+            _paid, funpay_status = _funpay_order_paid_state(order_key)
+        except Exception as exc:
+            logger.warning('%s Не удалось проверить старый заказ #%s перед очисткой базы: %s', LP, order_key, exc)
+            continue
+        if _is_terminal_funpay_order_status(funpay_status):
+            terminal_stale[pending_key] = (order_key, created_at, str(funpay_status))
+
+    with _orders_lock, _database_lock:
+        if not _database_by_id(database_id):
+            raise ValueError('База не найдена')
+
+        inv = _load_database_inventory(database_id)
+        available = list(inv.get('available', []))
+        reserved = inv.setdefault('reserved', {})
+        history = inv.setdefault('history', [])
+        protected = 0
+        protected_orders = []
+        cleaned_stale = []
+        removed_reserved = 0
+
+
+        for pending_key, (order_key, snapshot_created_at, status) in terminal_stale.items():
+            current = _pending.get(pending_key)
+            if not isinstance(current, dict):
+                continue
+            if str(current.get('database_id') or '') != str(database_id):
+                continue
+            try:
+                current_created_at = float(current.get('created_at') or 0)
+            except Exception:
+                current_created_at = 0.0
+            if current_created_at != snapshot_created_at:
+                continue
+
+            _pending.pop(pending_key, None)
+            _processed[order_key] = time.time()
+            cleaned_stale.append((order_key, status))
+
+
+            stale_reserved = reserved.pop(order_key, [])
+            if isinstance(stale_reserved, list) and stale_reserved:
+                qty = len(stale_reserved)
+                removed_reserved += qty
+                history.append({
+                    'ts': _now_str(),
+                    'event': 'manual_clear_terminal_reserve',
+                    'order_id': order_key,
+                    'qty': qty,
+                    'funpay_status': status,
+                })
+
+        if cleaned_stale:
+            _save_orders_state()
+            for order_key, status in cleaned_stale:
+                _log_event(
+                    'bulk_clear_stale_order_reconciled',
+                    order_id=order_key,
+                    database_id=str(database_id),
+                    funpay_status=status,
+                )
+
+
+        for pending_key, od in list(_pending.items()):
+            if not isinstance(od, dict):
+                continue
+            if str(od.get('database_id') or '') != str(database_id):
+                continue
+            if str(od.get('delivery_mode') or '') != 'database':
+                continue
+
+            order_key = str(od.get('order_id') or pending_key)
+            existing_reserved = reserved.get(order_key)
+            if isinstance(existing_reserved, list) and existing_reserved:
+                protected += len(existing_reserved)
+                protected_orders.append(order_key)
+                continue
+
+
+            if od.get('delivery_uncertain') or od.get('database_uncertain'):
+                raise ValueError(
+                    f'Заказ #{order_key} требует ручной проверки, а его резерв не найден. '
+                    'Очистка отменена, чтобы не потерять товар и не допустить двойную выдачу.'
+                )
+
+            step = str(od.get('step') or 'processing').lower()
+            if step not in ('processing', 'failed', 'manual_check'):
+                raise ValueError(
+                    f'Заказ #{order_key} находится на этапе «{step}», но резерв не найден. '
+                    'Очистка отменена для защиты заказа.'
+                )
+
+            try:
+                need = max(1, int(od.get('qty', 1) or 1))
+            except Exception:
+                need = 1
+            if len(available) < need:
+                raise ValueError(
+                    f'Нельзя очистить базу: для незавершённого заказа #{order_key} '
+                    f'нужно сохранить {need} аккаунтов, а доступно только {len(available)}. '
+                    'Пополните базу или дождитесь решения по заказу.'
+                )
+
+            values = available[:need]
+            available = available[need:]
+            reserved[order_key] = values
+            history.append({
+                'ts': _now_str(),
+                'event': 'reserve',
+                'order_id': order_key,
+                'qty': len(values),
+                'source': 'bulk_clear_protection',
+            })
+            protected += len(values)
+            protected_orders.append(order_key)
+
+        removed = len(available) + removed_reserved
+        inv['available'] = []
+        if removed or protected_orders or cleaned_stale:
+            history.append({
+                'ts': _now_str(),
+                'event': 'manual_clear_available',
+                'qty': len(available),
+                'removed_reserved': removed_reserved,
+                'protected_orders': protected_orders,
+                'protected_qty': protected,
+                'reconciled_orders': [order_key for order_key, _status in cleaned_stale],
+            })
+            _save_database_inventory(database_id, inv)
+            meta = _load_databases_meta()
+            for db in meta['databases']:
+                if str(db.get('id')) == str(database_id):
+                    db['updated_at'] = _now_str()
+                    break
+            _save_databases_meta(meta)
+
+    _request_stock_check()
+    return {
+        'ok': True,
+        'removed': removed,
+        'available': 0,
+        'protected': protected,
+        'protected_orders': protected_orders,
+        'reconciled_orders': [order_key for order_key, _status in cleaned_stale],
+    }
+
 
 def _clear_database_data(database_id):
     with _orders_lock, _database_lock:
